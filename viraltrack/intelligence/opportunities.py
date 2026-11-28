@@ -3,7 +3,8 @@
 An opportunity is a group of AI items in the collected corpus that share a content category, a format, a
 language and a country. It is reported only when the group has enough items, and it says how many and which
 ones. Groups are ordered by how many collected items support them, then by the newest publication: no score,
-no restricted metric, no prediction.
+no restricted metric, no prediction. Each group carries a dimension-level assessment (assessment.py):
+momentum, freshness, competition, evidence confidence and reproducibility, reported separately.
 
 Themes are the creator-provided hashtags, tags and title words that recur in at least two items of a group.
 They are counted, not interpreted. The brief is written from fixed templates (no language model): it points
@@ -17,7 +18,9 @@ import re
 import statistics
 from collections import Counter
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 
+from viraltrack.intelligence import assessment
 from viraltrack.intelligence.classifier import labels_of
 from viraltrack.intelligence.corpus import UNKNOWN, ClassifiedItem, views
 from viraltrack.intelligence.taxonomy import ContentCategory, FormatType
@@ -93,6 +96,7 @@ class Opportunity:
     summary: str
     evidence: tuple[ClassifiedItem, ...]
     brief: dict = field(default_factory=dict)
+    assessment: dict = field(default_factory=dict)
 
 
 def _terms(i: ClassifiedItem) -> set[str]:
@@ -128,8 +132,12 @@ def _country_name(code: str | None) -> str | None:
 
 
 def find(
-    items: list[ClassifiedItem], country_basis: str = "creator", min_items: int = MIN_ITEMS_DEFAULT
+    items: list[ClassifiedItem],
+    country_basis: str = "creator",
+    min_items: int = MIN_ITEMS_DEFAULT,
+    now: datetime | None = None,
 ) -> list[Opportunity]:
+    now = now or datetime.now(timezone.utc)
     if country_basis not in ("creator", "discovery"):
         raise ValueError("country_basis must be creator or discovery")
     groups: dict[tuple, list[ClassifiedItem]] = {}
@@ -165,6 +173,7 @@ def find(
             themes=group_themes,
             summary=_summary(category, fmt, lang, place, country_basis, len(members), group_themes),
             evidence=evidence[:MAX_EVIDENCE],
+            assessment=assessment.assess(members, items, now),
         )
         found.append(_with_brief(opp, members))
     return sorted(
@@ -299,6 +308,8 @@ def _with_brief(opp: Opportunity, members: list[ClassifiedItem]) -> Opportunity:
             if short
             else ["YouTube (horizontal)"]
         ),
+        "production_difficulty": opp.assessment["reproducibility"]["production_difficulty"],
+        "tool_requirements": list(opp.assessment["reproducibility"]["tool_requirements"]),
         "rights_checklist": list(RIGHTS_CHECKLIST),
         "generated_by": GENERATED_BY,
         "note": TEMPLATE_NOTE,

@@ -394,6 +394,21 @@ export interface components {
             format: components["schemas"]["FormatOut"];
             video: components["schemas"]["Video"];
         };
+        /**
+         * Assessment
+         * @description Dimension-level assessment; the dimensions are never combined into a score.
+         */
+        Assessment: {
+            competition: components["schemas"]["CompetitionOut"];
+            evidence_confidence: components["schemas"]["EvidenceConfidenceOut"];
+            freshness: components["schemas"]["FreshnessOut"];
+            /** Method Version */
+            method_version: string;
+            momentum: components["schemas"]["MomentumOut"];
+            /** Note */
+            note: string;
+            reproducibility: components["schemas"]["ReproducibilityOut"];
+        };
         /** CapabilitiesOut */
         CapabilitiesOut: {
             /**
@@ -432,6 +447,25 @@ export interface components {
              * @enum {string}
              */
             status: "ok" | "unavailable" | "not_configured";
+        };
+        /** CompetitionOut */
+        CompetitionOut: {
+            /** Distinct Creators */
+            distinct_creators: number;
+            /** Group Items */
+            group_items: number;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "low" | "moderate" | "high";
+            /** Reason */
+            reason: string;
+            /**
+             * Similar Items
+             * @description examined items with the same category and format
+             */
+            similar_items: number;
         };
         /** CorpusMeta */
         CorpusMeta: {
@@ -581,6 +615,11 @@ export interface components {
             original_creative_angle: string;
             /** Platform Recommendations */
             platform_recommendations: string[];
+            /**
+             * Production Difficulty
+             * @enum {string}
+             */
+            production_difficulty: "lower" | "moderate" | "higher" | "unknown";
             /** Rights Checklist */
             rights_checklist: string[];
             /** Story Outline */
@@ -589,6 +628,8 @@ export interface components {
             suggested_duration: string;
             /** Theme */
             theme: string;
+            /** Tool Requirements */
+            tool_requirements: string[];
             /** Visual Direction */
             visual_direction: string;
         };
@@ -661,6 +702,22 @@ export interface components {
         ErrorOut: {
             error: components["schemas"]["ErrorBody"];
         };
+        /** EvidenceConfidenceOut */
+        EvidenceConfidenceOut: {
+            /** Distinct Creators */
+            distinct_creators: number;
+            /** Factors */
+            factors: string[];
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "low" | "medium" | "high";
+            /** Strong Ai Evidence */
+            strong_ai_evidence: number;
+            /** Supporting Items */
+            supporting_items: number;
+        };
         /** EvidenceItem */
         EvidenceItem: {
             /**
@@ -719,6 +776,20 @@ export interface components {
              * @enum {string}
              */
             format_type: "short_form" | "long_form" | "live" | "unknown";
+            /** Reason */
+            reason: string;
+        };
+        /** FreshnessOut */
+        FreshnessOut: {
+            /** Earliest Published At */
+            earliest_published_at: string | null;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "fresh" | "recent" | "established" | "unknown";
+            /** Newest Published At */
+            newest_published_at: string | null;
             /** Reason */
             reason: string;
         };
@@ -801,8 +872,19 @@ export interface components {
             /** Value */
             value: number;
         };
+        /** MomentumOut */
+        MomentumOut: {
+            /**
+             * Level
+             * @constant
+             */
+            level: "not_enough_data";
+            /** Reason */
+            reason: string;
+        };
         /** Opportunity */
         Opportunity: {
+            assessment: components["schemas"]["Assessment"];
             brief: components["schemas"]["CreativeBrief"];
             /**
              * Category
@@ -911,6 +993,25 @@ export interface components {
             platform: "youtube" | "instagram" | "tiktok";
             /** Reason */
             reason: string | null;
+        };
+        /** ReproducibilityOut */
+        ReproducibilityOut: {
+            /** Difficulty Basis */
+            difficulty_basis: string;
+            /**
+             * Level
+             * @constant
+             */
+            level: "owner_assessment_required";
+            /**
+             * Production Difficulty
+             * @enum {string}
+             */
+            production_difficulty: "lower" | "moderate" | "higher" | "unknown";
+            /** Reason */
+            reason: string;
+            /** Tool Requirements */
+            tool_requirements: string[];
         };
         /** SortOut */
         SortOut: {

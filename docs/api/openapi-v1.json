@@ -427,6 +427,46 @@
         "title": "AIVideo",
         "type": "object"
       },
+      "Assessment": {
+        "additionalProperties": false,
+        "description": "Dimension-level assessment; the dimensions are never combined into a score.",
+        "properties": {
+          "competition": {
+            "$ref": "#/components/schemas/CompetitionOut"
+          },
+          "evidence_confidence": {
+            "$ref": "#/components/schemas/EvidenceConfidenceOut"
+          },
+          "freshness": {
+            "$ref": "#/components/schemas/FreshnessOut"
+          },
+          "method_version": {
+            "title": "Method Version",
+            "type": "string"
+          },
+          "momentum": {
+            "$ref": "#/components/schemas/MomentumOut"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "reproducibility": {
+            "$ref": "#/components/schemas/ReproducibilityOut"
+          }
+        },
+        "required": [
+          "method_version",
+          "momentum",
+          "freshness",
+          "competition",
+          "evidence_confidence",
+          "reproducibility",
+          "note"
+        ],
+        "title": "Assessment",
+        "type": "object"
+      },
       "CapabilitiesOut": {
         "additionalProperties": false,
         "properties": {
@@ -530,6 +570,46 @@
           "required"
         ],
         "title": "CheckOut",
+        "type": "object"
+      },
+      "CompetitionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "distinct_creators": {
+            "title": "Distinct Creators",
+            "type": "integer"
+          },
+          "group_items": {
+            "title": "Group Items",
+            "type": "integer"
+          },
+          "level": {
+            "enum": [
+              "low",
+              "moderate",
+              "high"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "similar_items": {
+            "description": "examined items with the same category and format",
+            "title": "Similar Items",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "level",
+          "group_items",
+          "distinct_creators",
+          "similar_items",
+          "reason"
+        ],
+        "title": "CompetitionOut",
         "type": "object"
       },
       "CorpusMeta": {
@@ -902,6 +982,16 @@
             "title": "Platform Recommendations",
             "type": "array"
           },
+          "production_difficulty": {
+            "enum": [
+              "lower",
+              "moderate",
+              "higher",
+              "unknown"
+            ],
+            "title": "Production Difficulty",
+            "type": "string"
+          },
           "rights_checklist": {
             "items": {
               "type": "string"
@@ -924,6 +1014,13 @@
             "title": "Theme",
             "type": "string"
           },
+          "tool_requirements": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tool Requirements",
+            "type": "array"
+          },
           "visual_direction": {
             "title": "Visual Direction",
             "type": "string"
@@ -945,6 +1042,8 @@
           "music_direction",
           "visual_direction",
           "platform_recommendations",
+          "production_difficulty",
+          "tool_requirements",
           "rights_checklist",
           "generated_by",
           "note"
@@ -1159,6 +1258,48 @@
           "error"
         ],
         "title": "ErrorOut",
+        "type": "object"
+      },
+      "EvidenceConfidenceOut": {
+        "additionalProperties": false,
+        "properties": {
+          "distinct_creators": {
+            "title": "Distinct Creators",
+            "type": "integer"
+          },
+          "factors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Factors",
+            "type": "array"
+          },
+          "level": {
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "strong_ai_evidence": {
+            "title": "Strong Ai Evidence",
+            "type": "integer"
+          },
+          "supporting_items": {
+            "title": "Supporting Items",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "level",
+          "supporting_items",
+          "strong_ai_evidence",
+          "distinct_creators",
+          "factors"
+        ],
+        "title": "EvidenceConfidenceOut",
         "type": "object"
       },
       "EvidenceItem": {
@@ -1384,6 +1525,57 @@
         "title": "FormatOut",
         "type": "object"
       },
+      "FreshnessOut": {
+        "additionalProperties": false,
+        "properties": {
+          "earliest_published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Earliest Published At"
+          },
+          "level": {
+            "enum": [
+              "fresh",
+              "recent",
+              "established",
+              "unknown"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "newest_published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Newest Published At"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "level",
+          "earliest_published_at",
+          "newest_published_at",
+          "reason"
+        ],
+        "title": "FreshnessOut",
+        "type": "object"
+      },
       "HealthOut": {
         "additionalProperties": false,
         "properties": {
@@ -1569,9 +1761,32 @@
         "title": "MetricValue",
         "type": "object"
       },
+      "MomentumOut": {
+        "additionalProperties": false,
+        "properties": {
+          "level": {
+            "const": "not_enough_data",
+            "title": "Level",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "level",
+          "reason"
+        ],
+        "title": "MomentumOut",
+        "type": "object"
+      },
       "Opportunity": {
         "additionalProperties": false,
         "properties": {
+          "assessment": {
+            "$ref": "#/components/schemas/Assessment"
+          },
           "brief": {
             "$ref": "#/components/schemas/CreativeBrief"
           },
@@ -1679,6 +1894,7 @@
           "themes",
           "summary",
           "evidence",
+          "assessment",
           "brief"
         ],
         "title": "Opportunity",
@@ -1889,6 +2105,50 @@
           "capabilities"
         ],
         "title": "PlatformOut",
+        "type": "object"
+      },
+      "ReproducibilityOut": {
+        "additionalProperties": false,
+        "properties": {
+          "difficulty_basis": {
+            "title": "Difficulty Basis",
+            "type": "string"
+          },
+          "level": {
+            "const": "owner_assessment_required",
+            "title": "Level",
+            "type": "string"
+          },
+          "production_difficulty": {
+            "enum": [
+              "lower",
+              "moderate",
+              "higher",
+              "unknown"
+            ],
+            "title": "Production Difficulty",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "tool_requirements": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tool Requirements",
+            "type": "array"
+          }
+        },
+        "required": [
+          "level",
+          "production_difficulty",
+          "difficulty_basis",
+          "tool_requirements",
+          "reason"
+        ],
+        "title": "ReproducibilityOut",
         "type": "object"
       },
       "SortOut": {

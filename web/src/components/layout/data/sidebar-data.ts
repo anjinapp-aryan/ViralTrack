@@ -6,14 +6,15 @@ import { type SidebarData } from '../types'
 export const sidebarData: SidebarData = {
   navGroups: [
     {
-      title: 'AI Content Intelligence',
+      title: 'AI Intelligence',
       items: SECTIONS.map((s) => ({ title: s.title, url: s.to, icon: s.icon })),
     },
     {
-      title: 'Explore',
+      title: 'Tracking',
       items: [
-        { title: 'Discover', url: '/', icon: Compass },
         { title: 'Creators', url: '/creators', icon: Users },
+        // the unclassified collection: every video, not only AI content
+        { title: 'Discover all videos', url: '/', icon: Compass },
       ],
     },
     {

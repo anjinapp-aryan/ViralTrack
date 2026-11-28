@@ -291,8 +291,9 @@ export function AiFilters({
   const basis = search.basis ?? 'creator'
   const active = activeList(search)
   const count = activeFilters(search)
+  // one per pill below: the status choice counts once, each category on its own
   const contentCount =
-    (search.status?.length ? 1 : 0) + (search.category?.length ? 1 : 0)
+    (search.status?.length ? 1 : 0) + (search.category?.length ?? 0)
   const [open, setOpen] = useState(contentCount > 0)
   const clean = (patch: Partial<AiSearch>) => {
     const next: Partial<AiSearch> = { ...patch }
@@ -420,10 +421,11 @@ export function AiFilters({
             className='-ms-2 gap-1.5 text-muted-foreground'
           >
             <SlidersHorizontal aria-hidden />
-            Content: AI status and category
+            Advanced: AI status &amp; category
             {contentCount > 0 && (
               <span className='rounded-full bg-primary px-1.5 text-[11px] font-semibold text-primary-foreground'>
                 {contentCount}
+                <span className='sr-only'> active</span>
               </span>
             )}
             <ChevronDown

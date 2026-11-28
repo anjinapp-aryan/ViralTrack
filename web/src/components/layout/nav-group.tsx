@@ -62,6 +62,17 @@ function NavBadge({ children }: { children: ReactNode }) {
   return <Badge className='rounded-full px-1 py-0 text-xs'>{children}</Badge>
 }
 
+const inAi = (path: string | undefined) =>
+  path === '/ai' || !!path?.startsWith('/ai/')
+
+/**
+ * The AI pages share one set of filters in the URL: moving between them keeps the current search, so a
+ * filtered view stays filtered. Any other move starts from the target page's own defaults.
+ */
+function keepsSearch(href: string, url: NavLink['url']) {
+  return inAi(href.split('?')[0]) && inAi(String(url))
+}
+
 function SidebarMenuLink({ item, href }: { item: NavLink; href: string }) {
   const { setOpenMobile } = useSidebar()
   return (
@@ -71,7 +82,11 @@ function SidebarMenuLink({ item, href }: { item: NavLink; href: string }) {
         isActive={checkIsActive(href, item)}
         tooltip={item.title}
       >
-        <Link to={item.url} onClick={() => setOpenMobile(false)}>
+        <Link
+          to={item.url}
+          search={keepsSearch(href, item.url) ? (true as never) : undefined}
+          onClick={() => setOpenMobile(false)}
+        >
           {item.icon && <item.icon />}
           <span>{item.title}</span>
           {item.badge && <NavBadge>{item.badge}</NavBadge>}

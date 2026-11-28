@@ -1,4 +1,4 @@
-/** The AI workspace's pages: one list feeds the sidebar, the in-page navigation and the page headings. */
+/** The AI workspace's pages: one list feeds the sidebar, the command palette and the page headings. */
 import {
   BrainCircuit,
   Clapperboard,
@@ -67,7 +67,7 @@ export const SECTIONS: Section[] = [
   },
   {
     to: '/ai/briefs',
-    title: 'Creative Briefs',
+    title: 'Creative Studio',
     description:
       'Original creative briefs written from the opportunities, ready to edit.',
     icon: FileText,

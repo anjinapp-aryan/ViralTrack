@@ -13,12 +13,13 @@ import { json, renderApp } from '@/test-utils/render-app'
 import axe from 'axe-core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { page as browserPage, userEvent } from 'vitest/browser'
-import type {
-  AiCountries,
-  AiOpportunities,
-  AiSummary,
-  AiVideo,
-  CorpusMeta,
+import {
+  parseRetryAfter,
+  type AiCountries,
+  type AiOpportunities,
+  type AiSummary,
+  type AiVideo,
+  type CorpusMeta,
 } from '@/lib/api/client'
 
 const NOW = new Date().toISOString()
@@ -202,6 +203,42 @@ const OPPS: AiOpportunities = {
           category: 'AI_MUSIC_VIDEO',
         },
       ],
+      assessment: {
+        method_version: 'opportunity-dimensions/1.0.0',
+        momentum: {
+          level: 'not_enough_data',
+          reason: 'Not enough data: no per-video history is available.',
+        },
+        freshness: {
+          level: 'fresh',
+          earliest_published_at: NOW,
+          newest_published_at: NOW,
+          reason: 'The earliest supporting item was published 2 days ago.',
+        },
+        competition: {
+          level: 'low',
+          group_items: 3,
+          distinct_creators: 3,
+          similar_items: 3,
+          reason: 'Counted in the collected corpus only.',
+        },
+        evidence_confidence: {
+          level: 'low',
+          supporting_items: 3,
+          strong_ai_evidence: 3,
+          distinct_creators: 3,
+          factors: ['3 supporting items (high needs 10+; fewer than 5 is low)'],
+        },
+        reproducibility: {
+          level: 'owner_assessment_required',
+          production_difficulty: 'moderate',
+          difficulty_basis:
+            'music or narration plus several consistent visual scenes',
+          tool_requirements: ['video editor for timing scenes to the song'],
+          reason: 'Depends on your own tools, skills and budget.',
+        },
+        note: 'Dimensions are reported separately and are not combined into a score.',
+      },
       brief: {
         opportunity_title:
           'Original Kannada music video (short-form (up to 3 min)) on amma, emotional',
@@ -219,6 +256,8 @@ const OPPS: AiOpportunities = {
         music_direction: 'An original composition in Kannada.',
         visual_direction: 'A visual style you define; vertical 9:16.',
         platform_recommendations: ['YouTube Shorts (vertical, up to 3 min)'],
+        production_difficulty: 'moderate',
+        tool_requirements: ['video editor for timing scenes to the song'],
         rights_checklist: [
           'Lyrics, melody, arrangement and script are newly written; nothing is taken from the supporting videos.',
           'No cloned voice of a real singer or person without their written consent.',
@@ -282,12 +321,12 @@ type Screen = Awaited<ReturnType<typeof renderApp>>['screen']
 
 async function openContent(screen: Screen) {
   await userEvent.click(
-    screen.getByRole('button', { name: /Content: AI status and category/ })
+    screen.getByRole('button', { name: /Advanced: AI status & category/ })
   )
 }
 
 describe('AI workspace navigation', () => {
-  it('makes AI Intelligence the first navigation group and keeps Explore and Reference', async () => {
+  it('makes AI Intelligence the first navigation group, then Tracking and Reference', async () => {
     await browserPage.viewport(1280, 900) // the sidebar is off-canvas on narrow screens
     const { screen } = await renderApp('/ai', api())
     await expect
@@ -295,6 +334,10 @@ describe('AI workspace navigation', () => {
       .toBeInTheDocument()
     const sidebar =
       document.querySelector('[data-sidebar="sidebar"]') ?? document.body
+    const groups = [
+      ...sidebar.querySelectorAll('[data-sidebar="group-label"]'),
+    ].map((g) => g.textContent?.trim())
+    expect(groups).toEqual(['AI Intelligence', 'Tracking', 'Reference'])
     const links = [...sidebar.querySelectorAll('a')].map((a) =>
       a.textContent?.trim()
     )
@@ -305,14 +348,23 @@ describe('AI workspace navigation', () => {
       'AI Music Intelligence',
       'AI Video Intelligence',
       'Content Opportunities',
-      'Creative Briefs',
+      'Creative Studio',
     ]
-    for (const name of [...ai, 'Discover', 'Creators', 'Data sources'])
+    for (const name of [
+      ...ai,
+      'Creators',
+      'Discover all videos',
+      'Data sources',
+    ])
       expect(links).toContain(name)
-    expect(links.indexOf('Overview')).toBeLessThan(links.indexOf('Discover'))
+    expect(links).not.toContain('Creative Briefs')
+    expect(links.indexOf('Overview')).toBeLessThan(
+      links.indexOf('Discover all videos')
+    )
   })
 
-  it('moves between AI pages and keeps the shared filters', async () => {
+  it('has one navigation: the sidebar moves between AI pages and keeps the shared filters', async () => {
+    await browserPage.viewport(1280, 900)
     const { screen, router } = await renderApp(
       '/ai?language=%5B%22kn%22%5D',
       api()
@@ -320,7 +372,10 @@ describe('AI workspace navigation', () => {
     await expect
       .element(screen.getByText('Classification funnel'))
       .toBeInTheDocument()
-    const nav = screen.getByRole('navigation', { name: 'AI workspace' })
+    await expect
+      .element(screen.getByRole('navigation', { name: 'AI workspace' }))
+      .not.toBeInTheDocument()
+    const nav = screen.getByRole('navigation', { name: 'Primary' })
     await userEvent.click(nav.getByRole('link', { name: 'Country Explorer' }))
     await expect
       .poll(() => router.state.location.pathname)
@@ -331,6 +386,10 @@ describe('AI workspace navigation', () => {
         screen.getByRole('heading', { level: 1, name: 'Country Explorer' })
       )
       .toBeInTheDocument()
+    // leaving the AI workspace starts the target page from its own defaults
+    await userEvent.click(nav.getByRole('link', { name: 'Data sources' }))
+    await expect.poll(() => router.state.location.pathname).toBe('/sources')
+    expect(router.state.location.search).not.toHaveProperty('language')
   })
 })
 
@@ -739,6 +798,94 @@ describe('AI Discover and the focused pages', () => {
   })
 })
 
+function rateLimited(seconds: number) {
+  return new Response(
+    JSON.stringify({
+      error: {
+        code: 'rate_limited',
+        message: 'Too many requests',
+        details: [],
+      },
+    }),
+    {
+      status: 429,
+      headers: {
+        'Content-Type': 'application/json',
+        'Retry-After': String(seconds),
+      },
+    }
+  )
+}
+
+describe('Rate limits', () => {
+  it('reads Retry-After as seconds or as an HTTP-date', () => {
+    const now = Date.parse('Wed, 25 Nov 2026 10:00:00 GMT')
+    expect(parseRetryAfter('2', now)).toBe(2)
+    expect(parseRetryAfter('Wed, 25 Nov 2026 10:00:05 GMT', now)).toBe(5)
+    expect(parseRetryAfter('Wed, 25 Nov 2026 09:59:00 GMT', now)).toBe(0)
+    expect(parseRetryAfter('soon', now)).toBeUndefined()
+    expect(parseRetryAfter(null, now)).toBeUndefined()
+  })
+
+  it('pauses on a 429 with a one-line notice, and enables Retry only once Retry-After has passed', async () => {
+    let n = 0
+    const { screen, calls } = await renderApp(
+      '/ai/discover',
+      api({
+        '/api/v1/ai/content': () =>
+          ++n === 1 ? rateLimited(2) : json(CONTENT),
+      })
+    )
+    const banner = screen.getByTestId('error-banner')
+    await expect
+      .element(banner)
+      .toHaveTextContent(/Paused — the data service asked us to wait/)
+    // a pause, not a failure and not an empty result
+    await expect
+      .element(screen.getByText('Something went wrong'))
+      .not.toBeInTheDocument()
+    await expect
+      .element(screen.getByText('No collected video matches these filters'))
+      .not.toBeInTheDocument()
+    await expect.element(banner).not.toHaveTextContent(/rate_limited/)
+    const retry = banner.getByRole('button', { name: 'Retry' })
+    await expect.element(retry).toBeDisabled()
+    await expect.element(banner).toHaveTextContent(/Retry in [12]s/)
+    await expect.element(retry, { timeout: 5000 }).toBeEnabled()
+    const count = () =>
+      calls.filter((c) => c.startsWith('/api/v1/ai/content')).length
+    expect(count()).toBe(1) // never retried on its own
+    await userEvent.click(retry)
+    await expect.poll(count).toBe(2)
+    await expect.element(banner).not.toBeInTheDocument()
+    await expect
+      .element(screen.getByRole('region', { name: 'AI videos' }))
+      .toBeInTheDocument()
+  })
+
+  it('keeps earlier results visible, dimmed, under the notice when a refetch is limited', async () => {
+    let n = 0
+    const { screen, router } = await renderApp(
+      '/ai/discover',
+      api({
+        '/api/v1/ai/content': () =>
+          ++n === 1 ? json(CONTENT) : rateLimited(30),
+      })
+    )
+    const region = screen.getByRole('region', { name: 'AI videos' })
+    await expect.element(region).toBeInTheDocument()
+    await router.options.context.queryClient.refetchQueries()
+    await expect
+      .element(screen.getByTestId('error-banner'))
+      .toHaveTextContent(/Paused/)
+    await expect.element(region).toHaveAttribute('data-stale', 'true')
+    await expect.element(region).not.toBeEmptyDOMElement()
+    await expect
+      .element(screen.getByRole('button', { name: 'Retry' }))
+      .toBeDisabled()
+  })
+})
+
 describe('Country Explorer', () => {
   it('starts worldwide, searches countries and shows a selected country', async () => {
     const { screen, calls } = await renderApp('/ai/countries', api())
@@ -799,6 +946,27 @@ describe('Opportunities and creative briefs', () => {
       .toBeInTheDocument()
   })
 
+  it('shows the five assessment dimensions separately, momentum as not enough data, and no score', async () => {
+    const { screen } = await renderApp('/ai/opportunities', api())
+    const a = screen.getByRole('region', { name: 'Assessment' })
+    await expect
+      .element(a.getByText('Not enough data', { exact: true }))
+      .toBeInTheDocument()
+    for (const name of [
+      'Momentum',
+      'Freshness',
+      'Competition',
+      'Evidence confidence',
+      'Reproducibility',
+    ]) {
+      await expect
+        .element(a.getByText(name, { exact: true }))
+        .toBeInTheDocument()
+    }
+    await expect.element(a.getByText('Your call')).toBeInTheDocument()
+    expect(a.element().textContent).not.toMatch(/\d+\s*\/\s*100|score:/i)
+  })
+
   it('lists the briefs open and copies one as text without any network request', async () => {
     const writeText = vi.fn(async (_text: string) => {})
     Object.defineProperty(navigator, 'clipboard', {
@@ -818,6 +986,9 @@ describe('Opportunities and creative briefs', () => {
       .toBeInTheDocument()
     expect(writeText).toHaveBeenCalledWith(
       expect.stringContaining('Rights and originality checklist:')
+    )
+    expect(writeText).toHaveBeenCalledWith(
+      expect.stringContaining('Production difficulty: moderate')
     )
     expect(calls.length).toBe(before)
   })

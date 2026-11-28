@@ -28,6 +28,82 @@ function Field({
   )
 }
 
+const LEVEL_TEXT: Record<string, string> = {
+  not_enough_data: 'Not enough data',
+  fresh: 'Fresh',
+  recent: 'Recent',
+  established: 'Established',
+  unknown: 'Unknown',
+  low: 'Low',
+  moderate: 'Moderate',
+  medium: 'Medium',
+  high: 'High',
+  owner_assessment_required: 'Your call',
+}
+
+function Dimension({
+  name,
+  level,
+  children,
+}: {
+  name: string
+  level: string
+  children: React.ReactNode
+}) {
+  return (
+    <div className='flex flex-col gap-1 rounded-lg border p-2.5'>
+      <dt className='flex items-center justify-between gap-2 text-xs font-medium text-muted-foreground'>
+        <span>{name}</span>
+        <span
+          className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+            level === 'not_enough_data' || level === 'unknown'
+              ? 'border border-dashed text-muted-foreground'
+              : 'bg-secondary text-secondary-foreground'
+          }`}
+        >
+          {LEVEL_TEXT[level] ?? level}
+        </span>
+      </dt>
+      <dd className='text-xs text-muted-foreground'>{children}</dd>
+    </div>
+  )
+}
+
+/** Five separate dimensions; deliberately no combined score (docs/ai-intelligence/OPPORTUNITY_ASSESSMENT.md). */
+export function Assessment({ o }: { o: AiOpportunity }) {
+  const a = o.assessment
+  return (
+    <section aria-label='Assessment' className='flex flex-col gap-1.5'>
+      <dl className='grid gap-2 sm:grid-cols-2 lg:grid-cols-5'>
+        <Dimension name='Momentum' level={a.momentum.level}>
+          {a.momentum.reason}
+        </Dimension>
+        <Dimension name='Freshness' level={a.freshness.level}>
+          {a.freshness.reason}
+        </Dimension>
+        <Dimension name='Competition' level={a.competition.level}>
+          {a.competition.reason}
+        </Dimension>
+        <Dimension
+          name='Evidence confidence'
+          level={a.evidence_confidence.level}
+        >
+          <ul className='flex flex-col gap-0.5'>
+            {a.evidence_confidence.factors.map((f) => (
+              <li key={f}>{f}</li>
+            ))}
+          </ul>
+        </Dimension>
+        <Dimension name='Reproducibility' level={a.reproducibility.level}>
+          Production difficulty: {a.reproducibility.production_difficulty} (
+          {a.reproducibility.difficulty_basis}). {a.reproducibility.reason}
+        </Dimension>
+      </dl>
+      <p className='text-xs text-muted-foreground'>{a.note}</p>
+    </section>
+  )
+}
+
 export function Brief({ o, open }: { o: AiOpportunity; open?: boolean }) {
   const b = o.brief
   return (
@@ -64,6 +140,14 @@ export function Brief({ o, open }: { o: AiOpportunity; open?: boolean }) {
         )}
         <Field name='Visual direction'>{b.visual_direction}</Field>
         <Field name='Platforms'>{b.platform_recommendations.join(', ')}</Field>
+        <Field name='Production difficulty'>{b.production_difficulty}</Field>
+        <Field name='Tools needed'>
+          <ul className='list-disc ps-4'>
+            {b.tool_requirements.map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ul>
+        </Field>
         <Field
           name='Rights and originality checklist'
           className='md:col-span-2'
@@ -124,6 +208,7 @@ export function Opportunities({ data }: { data: AiOpportunities }) {
             </span>
           </div>
           <p className='text-sm'>{o.summary}</p>
+          <Assessment o={o} />
           {o.themes.length > 0 && (
             <div className='flex flex-wrap items-center gap-1.5 text-xs'>
               <span className='text-muted-foreground'>Recurring terms:</span>

@@ -359,8 +359,58 @@ class CreativeBrief(_Strict):
     music_direction: str | None
     visual_direction: str
     platform_recommendations: list[str]
+    production_difficulty: Literal["lower", "moderate", "higher", "unknown"]
+    tool_requirements: list[str]
     rights_checklist: list[str]
     generated_by: Literal["template"]
+    note: str
+
+
+class MomentumOut(_Strict):
+    level: Literal["not_enough_data"]
+    reason: str
+
+
+class FreshnessOut(_Strict):
+    level: Literal["fresh", "recent", "established", "unknown"]
+    earliest_published_at: datetime | None
+    newest_published_at: datetime | None
+    reason: str
+
+
+class CompetitionOut(_Strict):
+    level: Literal["low", "moderate", "high"]
+    group_items: int
+    distinct_creators: int
+    similar_items: int = Field(description="examined items with the same category and format")
+    reason: str
+
+
+class EvidenceConfidenceOut(_Strict):
+    level: Literal["low", "medium", "high"]
+    supporting_items: int
+    strong_ai_evidence: int
+    distinct_creators: int
+    factors: list[str]
+
+
+class ReproducibilityOut(_Strict):
+    level: Literal["owner_assessment_required"]
+    production_difficulty: Literal["lower", "moderate", "higher", "unknown"]
+    difficulty_basis: str
+    tool_requirements: list[str]
+    reason: str
+
+
+class Assessment(_Strict):
+    """Dimension-level assessment; the dimensions are never combined into a score."""
+
+    method_version: str
+    momentum: MomentumOut
+    freshness: FreshnessOut
+    competition: CompetitionOut
+    evidence_confidence: EvidenceConfidenceOut
+    reproducibility: ReproducibilityOut
     note: str
 
 
@@ -376,6 +426,7 @@ class Opportunity(_Strict):
     themes: list[Theme]
     summary: str
     evidence: list[EvidenceItem]
+    assessment: Assessment
     brief: CreativeBrief
 
 

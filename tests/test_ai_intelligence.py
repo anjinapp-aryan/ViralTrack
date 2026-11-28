@@ -547,3 +547,128 @@ def test_ai_routes_are_documented_in_openapi():
         assert {"200", "422", "502", "503", "504"} <= set(paths[p]["get"]["responses"])
     sort = {x["name"]: x for x in paths["/api/v1/ai/content"]["get"]["parameters"]}["sort"]
     assert sort["schema"]["enum"] == ["views", "published_at"]
+
+
+# ---- I. shared corpus load, rate-limit pause, opportunity dimensions --------------------------------------
+
+
+def test_one_corpus_load_serves_every_ai_view_of_a_page():
+    tc, nf = client()
+    for url in (
+        "/api/v1/ai/summary?period=30d",
+        f"/api/v1/ai/summary?period=30d&{ALL_STATUSES}",
+        "/api/v1/ai/content?period=30d",
+        "/api/v1/ai/countries?period=30d",
+        "/api/v1/ai/opportunities?period=30d",
+    ):
+        assert tc.get(url).status_code == 200
+    assert sum(r.url.path == "/api/viral" for r in nf.requests) == 1
+    tc.get("/api/v1/ai/summary?period=7d")  # another window is another corpus
+    assert sum(r.url.path == "/api/viral" for r in nf.requests) == 2
+
+
+def test_concurrent_views_share_the_load_in_flight():
+    import threading
+
+    from viraltrack.api.ai import CorpusCache
+
+    cache, started, release, builds = CorpusCache(ttl=60), threading.Event(), threading.Event(), []
+
+    def build():
+        builds.append(1)
+        started.set()
+        release.wait(5)
+        return "corpus"
+
+    out = []
+    first = threading.Thread(target=lambda: out.append(cache.get(("youtube", "30d"), build)))
+    first.start()
+    started.wait(5)
+    second = threading.Thread(target=lambda: out.append(cache.get(("youtube", "30d"), build)))
+    second.start()
+    release.set()
+    first.join(5)
+    second.join(5)
+    assert out == ["corpus", "corpus"] and len(builds) == 1
+
+
+class Limited(Foundation):
+    def __call__(self, request):
+        self.requests.append(request)
+        return httpx.Response(429, headers={"Retry-After": "40"}, json={"detail": "slow down"})
+
+
+def test_a_429_pauses_ai_requests_without_asking_the_data_source_again():
+    s = load_settings({"VT_YOUTUBE_FOUNDATION_URL": "http://nf.test", "VT_YOUTUBE_DATA_ORIGIN": "test"})
+    nf = Limited()
+    http = httpx.Client(transport=httpx.MockTransport(nf))
+    providers = {Platform.YOUTUBE: YouTubeProvider(s.youtube, http_client=http, clock=lambda: NOW)}
+    tc = TestClient(
+        create_app(s, load_api_settings({}), providers=providers, db_check=lambda: None),
+        raise_server_exceptions=False,
+    )
+    r = tc.get("/api/v1/ai/summary?period=30d")
+    assert r.status_code == 429 and r.json()["error"]["code"] == "rate_limited"
+    asked = len(nf.requests)
+    again = tc.get("/api/v1/ai/content?period=30d")
+    assert again.status_code == 429 and 0 < int(again.headers["Retry-After"]) <= 40
+    assert len(nf.requests) == asked  # paused: the data source was not asked again
+
+
+def test_pause_ends_after_retry_after():
+    from viraltrack.api.ai import CorpusCache
+    from viraltrack.domain.errors import RateLimited
+
+    t = [0.0]
+    cache = CorpusCache(ttl=60, monotonic=lambda: t[0])
+
+    def limited():
+        raise RateLimited("youtube", "wait", 429, retry_after=10)
+
+    with pytest.raises(RateLimited):
+        cache.get(("youtube", "30d"), limited)
+    with pytest.raises(RateLimited) as paused:
+        cache.get(("youtube", "30d"), lambda: "never")
+    assert paused.value.retry_after == 10
+    t[0] = 11
+    assert cache.get(("youtube", "30d"), lambda: "ok") == "ok"
+
+
+def test_opportunities_report_dimensions_separately_and_never_a_score(items):
+    ai = corpus.apply(
+        corpus.included(items), corpus.Filters(statuses=(AIStatus.CONFIRMED_AI, AIStatus.LIKELY_AI))
+    )
+    a = opportunities.find(ai, "creator", 3, now=NOW)[0].assessment
+    assert a["momentum"]["level"] == "not_enough_data"
+    assert a["freshness"]["level"] in {"fresh", "recent", "established"}
+    assert a["competition"]["group_items"] == 3 and "collected corpus only" in a["competition"]["reason"]
+    assert a["evidence_confidence"]["level"] == "low"  # 3 items is below the medium threshold
+    assert a["reproducibility"]["level"] == "owner_assessment_required"
+    assert a["reproducibility"]["production_difficulty"] == "moderate"  # short AI music video
+    assert not any("score" in k for k in keys(a))
+
+
+def test_freshness_levels_follow_the_earliest_supporting_item(items):
+    from datetime import timedelta
+
+    from viraltrack.intelligence import assessment
+
+    ai = corpus.apply(
+        corpus.included(items), corpus.Filters(statuses=(AIStatus.CONFIRMED_AI, AIStatus.LIKELY_AI))
+    )
+    members = [i for i in ai if i.content.published_at]
+    earliest = min(i.content.published_at for i in members)
+    assert assessment.freshness(members, earliest + timedelta(days=3))["level"] == "fresh"
+    assert assessment.freshness(members, earliest + timedelta(days=15))["level"] == "recent"
+    assert assessment.freshness(members, earliest + timedelta(days=40))["level"] == "established"
+    assert assessment.freshness([], NOW)["level"] == "unknown"
+
+
+def test_opportunity_api_carries_the_assessment_and_brief_production_fields():
+    tc, _ = client()
+    o = tc.get("/api/v1/ai/opportunities?period=30d").json()["data"][0]
+    assert set(o["assessment"]) >= {
+        "momentum", "freshness", "competition", "evidence_confidence", "reproducibility"
+    }
+    assert o["brief"]["production_difficulty"] == o["assessment"]["reproducibility"]["production_difficulty"]
+    assert o["brief"]["tool_requirements"]
