@@ -19,6 +19,7 @@ import {
   languageName,
 } from '../labels'
 import { AI_CATEGORY_SET, opportunitySearch } from '../search-params'
+import { MusicBadges, MusicWhy } from './music-profile'
 
 const STATUS_TONE: Record<string, string> = {
   CONFIRMED_AI: 'border-primary bg-primary/15 text-foreground',
@@ -72,6 +73,7 @@ export function AiVideoCard({ item }: { item: AiVideo }) {
             {label(FORMAT_LABEL, format.format_type)}
           </Badge>
         </div>
+        {item.music && <MusicBadges music={item.music} />}
         <p className='line-clamp-2 text-xs text-muted-foreground'>
           <span className='font-medium text-foreground'>Evidence: </span>
           {c.evidence.length > 0 ? c.evidence[0] : c.reason}
@@ -117,6 +119,7 @@ export function AiVideoCard({ item }: { item: AiVideo }) {
             )}
           </div>
         </details>
+        {item.music && <MusicWhy music={item.music} />}
         <div className='mt-auto flex flex-wrap items-center gap-x-3 gap-y-2 border-t pt-2.5 text-[13px] text-muted-foreground'>
           <span className='me-auto'>
             {views ? (

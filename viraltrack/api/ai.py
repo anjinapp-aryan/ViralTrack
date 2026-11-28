@@ -58,10 +58,16 @@ FORMAT_NOTE = (
     "available."
 )
 GAMING_NOTE = "Gaming content is excluded from AI Content Intelligence."
+MUSIC_NOTE = (
+    "Music styles and vocal presence come only from explicit wording in titles and creator tags; "
+    "unspecified or unknown means the wording does not say, not that the style is absent."
+)
 
 Status = schemas.AIStatusName
 Category = schemas.CategoryName
 Format = schemas.FormatName
+Vocal = schemas.VocalName
+MusicStyle = schemas.MusicStyleFilter
 
 
 @dataclass(frozen=True)
@@ -161,7 +167,7 @@ def install(
             for m in (c.metric("views"),)
             if m is not None and m.provenance.foundation_first_seen_at is not None
         ]
-        notes = [CORPUS_NOTE, CLASSIFICATION_NOTE, FORMAT_NOTE, GAMING_NOTE]
+        notes = [CORPUS_NOTE, CLASSIFICATION_NOTE, FORMAT_NOTE, GAMING_NOTE, MUSIC_NOTE]
         notes += [n for n in page.notes if n not in notes]
         limit_reached = len(contents) >= CORPUS_LIMIT
         if limit_reached:
@@ -186,8 +192,12 @@ def install(
         )
         return Corpus(kept, len(contents), len(everything) - len(kept), meta)
 
-    def filters(status, category, format, creator_country, discovery_country, language) -> Filters:
+    def filters(
+        status, category, format, creator_country, discovery_country, language, vocal=None, music_style=None
+    ) -> Filters:
         return Filters(
+            vocals=tuple(vocal or ()),
+            music_styles=tuple(music_style or ()),
             statuses=tuple(AIStatus(s) for s in status) if status else DEFAULT_AI_STATUSES,
             categories=tuple(ContentCategory(c) for c in category or ()),
             formats=tuple(FormatType(f) for f in format or ()),
@@ -200,6 +210,12 @@ def install(
 
     def q_status():
         return Query(None, description="AI statuses; default CONFIRMED_AI and LIKELY_AI")
+
+    def q_vocal():
+        return Query(None, description="AI music only: VOCAL, INSTRUMENTAL or UNKNOWN")
+
+    def q_style():
+        return Query(None, description="AI music only; UNSPECIFIED = a music item with no style evidence")
 
     @app.get(
         "/api/v1/ai/content",
@@ -215,6 +231,8 @@ def install(
         creator_country: list[str] | None = Query(None, description="ISO codes or 'unknown'"),
         discovery_country: list[str] | None = Query(None, description="ISO codes or 'unknown'"),
         language: list[str] | None = Query(None, description="language codes or 'unknown'"),
+        vocal: list[Vocal] | None = q_vocal(),
+        music_style: list[MusicStyle] | None = q_style(),
         sort: Literal["views", "published_at"] = Query("views"),
         platform: schemas.PlatformName = Query("youtube"),
         page: int = Query(1, ge=1, le=CORPUS_LIMIT),
@@ -222,7 +240,9 @@ def install(
     ):
         _check_codes(creator_country, discovery_country, language)
         c = load(platform, period)
-        f = filters(status, category, format, creator_country, discovery_country, language)
+        f = filters(
+            status, category, format, creator_country, discovery_country, language, vocal, music_style
+        )
         matching = corpus.order(corpus.apply(c.items, f), sort)
         start = (page - 1) * page_size
         chunk = matching[start : start + page_size]
@@ -254,11 +274,15 @@ def install(
         creator_country: list[str] | None = Query(None),
         discovery_country: list[str] | None = Query(None),
         language: list[str] | None = Query(None),
+        vocal: list[Vocal] | None = q_vocal(),
+        music_style: list[MusicStyle] | None = q_style(),
         platform: schemas.PlatformName = Query("youtube"),
     ):
         _check_codes(creator_country, discovery_country, language)
         c = load(platform, period)
-        f = filters(status, category, format, creator_country, discovery_country, language)
+        f = filters(
+            status, category, format, creator_country, discovery_country, language, vocal, music_style
+        )
         matching = corpus.apply(c.items, f)
         recent = corpus.order(matching, "published_at")[:RECENT_ITEMS]
         return schemas.AISummary(
@@ -271,6 +295,8 @@ def install(
             by_creator_country=counts(matching, corpus.by_creator_country),
             by_discovery_country=counts(matching, corpus.by_discovery_country),
             by_language=counts(matching, corpus.by_language),
+            by_vocal=counts(matching, corpus.by_vocal),
+            by_music_style=counts(matching, corpus.by_music_style),
             recent=[ai_video(i) for i in recent],
         )
 
@@ -288,30 +314,46 @@ def install(
         format: list[Format] | None = Query(None),
         country: list[str] | None = Query(None, description="limit to these ISO codes or 'unknown'"),
         language: list[str] | None = Query(None),
+        vocal: list[Vocal] | None = q_vocal(),
+        music_style: list[MusicStyle] | None = q_style(),
         platform: schemas.PlatformName = Query("youtube"),
     ):
         _check_codes(country, None, language)
         c = load(platform, period)
-        matching = corpus.apply(c.items, filters(status, category, format, None, None, language))
+        matching = corpus.apply(
+            c.items, filters(status, category, format, None, None, language, vocal, music_style)
+        )
         key = corpus.by_creator_country if basis == "creator" else corpus.by_discovery_country
         rows = []
         for value, n in counts(matching, key, raw=True):
             if country and value not in country:
                 continue
             members = [i for i in matching if value in key(i)]
+            dated = [m.content.published_at for m in members if m.content.published_at]
             rows.append(
                 schemas.CountryRow(
                     country=value,
                     items=n,
+                    by_status=counts(members, corpus.by_status),
                     by_category=counts(members, corpus.by_category),
                     by_format=counts(members, corpus.by_format),
                     by_language=counts(members, corpus.by_language),
+                    by_music_style=counts(members, corpus.by_music_style),
                     by_published_day=sorted(
                         counts(members, corpus.by_published_day), key=lambda x: x.key
                     ),
+                    newest_published_at=max(dated) if dated else None,
                 )
             )
-        return schemas.AICountries(meta=schemas.CorpusMeta(**c.meta), basis=basis, data=rows)
+        return schemas.AICountries(
+            meta=schemas.CorpusMeta(**c.meta),
+            basis=basis,
+            country_source=(
+                "creator_declared_channel_country" if basis == "creator" else "viraltrack_regional_collection"
+            ),
+            total_items=len(matching),
+            data=rows,
+        )
 
     @app.get(
         "/api/v1/ai/opportunities",
@@ -328,13 +370,17 @@ def install(
         creator_country: list[str] | None = Query(None),
         discovery_country: list[str] | None = Query(None),
         language: list[str] | None = Query(None),
+        vocal: list[Vocal] | None = q_vocal(),
+        music_style: list[MusicStyle] | None = q_style(),
         min_items: int = Query(opportunities.MIN_ITEMS_DEFAULT, ge=2, le=50),
         limit: int = Query(20, ge=1, le=50),
         platform: schemas.PlatformName = Query("youtube"),
     ):
         _check_codes(creator_country, discovery_country, language)
         c = load(platform, period)
-        f = filters(status, category, format, creator_country, discovery_country, language)
+        f = filters(
+            status, category, format, creator_country, discovery_country, language, vocal, music_style
+        )
         found = opportunities.find(corpus.apply(c.items, f), basis, min_items, now=clock())[:limit]
         return schemas.AIOpportunities(
             meta=schemas.CorpusMeta(**c.meta),
@@ -388,6 +434,17 @@ def ai_video(i: ClassifiedItem) -> schemas.AIVideo:
             creator_country_confidence=d.creator_country_confidence.value,
             language_code=d.language_code,
             language_source=d.language_source,
+        ),
+        music=(
+            schemas.MusicOut(
+                vocal=i.music.vocal.value,
+                vocal_reason=i.music.vocal_reason,
+                styles=[s.value for s in i.music.styles],
+                style_evidence=list(i.music.style_evidence),
+                rules_version=i.music.rules_version,
+            )
+            if i.music
+            else None
         ),
     )
 

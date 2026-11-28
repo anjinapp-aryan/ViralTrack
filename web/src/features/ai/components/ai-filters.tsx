@@ -25,9 +25,11 @@ import { PERIODS } from '@/features/discover/search-params'
 import {
   CATEGORY_LABEL,
   FORMAT_LABEL,
+  MUSIC_STYLE_LABEL,
   STATUS_HINT,
   STATUS_LABEL,
   VERIFIED_SHORTS_UNAVAILABLE,
+  VOCAL_LABEL,
   countryName,
   languageName,
 } from '../labels'
@@ -41,6 +43,7 @@ import {
   type AiSearch,
   type Category,
 } from '../search-params'
+import { MUSIC_SCOPE } from '../sections'
 
 type Props = {
   search: AiSearch
@@ -232,7 +235,7 @@ function Picker({
 
 type Active = { key: string; label: string; clear: Partial<AiSearch> }
 
-function activeList(search: AiSearch): Active[] {
+function activeList(search: AiSearch, musicPage: boolean): Active[] {
   const out: Active[] = []
   if (search.period && search.period !== DEFAULT_PERIOD)
     out.push({
@@ -274,7 +277,25 @@ function activeList(search: AiSearch): Active[] {
         category: (search.category ?? []).filter((x) => x !== c),
       },
     })
+  // vocal and style keep only AI music items: say so wherever the page is not the music page
+  const only = musicPage ? '' : ' (AI music only)'
+  for (const s of search.style ?? [])
+    out.push({
+      key: `style-${s}`,
+      label: `Music style: ${s === 'UNSPECIFIED' ? 'Not stated' : MUSIC_STYLE_LABEL[s]}${only}`,
+      clear: { style: (search.style ?? []).filter((x) => x !== s) },
+    })
+  for (const v of search.vocal ?? [])
+    out.push({
+      key: `vocal-${v}`,
+      label: `Vocals: ${v === 'UNKNOWN' ? 'Not stated' : VOCAL_LABEL[v]}${only}`,
+      clear: { vocal: (search.vocal ?? []).filter((x) => x !== v) },
+    })
   return out
+}
+
+function isMusicScope(scope: readonly Category[] | undefined): boolean {
+  return Boolean(scope?.length && scope.every((c) => MUSIC_SCOPE.includes(c)))
 }
 
 export function AiFilters({
@@ -289,7 +310,7 @@ export function AiFilters({
 }: Props) {
   const statuses = search.status ?? [...DEFAULT_STATUSES]
   const basis = search.basis ?? 'creator'
-  const active = activeList(search)
+  const active = activeList(search, isMusicScope(scope))
   const count = activeFilters(search)
   // one per pill below: the status choice counts once, each category on its own
   const contentCount =

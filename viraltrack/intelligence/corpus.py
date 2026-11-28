@@ -9,6 +9,7 @@ from datetime import datetime
 
 from viraltrack.domain import Content
 from viraltrack.intelligence import country as countries
+from viraltrack.intelligence import music as music_rules
 from viraltrack.intelligence.classifier import classify
 from viraltrack.intelligence.taxonomy import (
     AIStatus,
@@ -29,17 +30,24 @@ class ClassifiedItem:
     country: CountryDimensions
     signals_found: bool
     tags: tuple[str, ...] = ()   # the creator's tags, used for themes; never returned by the API
+    music: music_rules.MusicProfile | None = None   # AI music items only; None = not applicable
 
 
 @dataclass(frozen=True)
 class Filters:
-    """Empty tuple = no filter on that dimension. Country and language values may include "unknown"."""
+    """Empty tuple = no filter on that dimension. Country and language values may include "unknown".
+
+    `vocals` and `music_styles` select AI music items only: any other item has no music profile and is
+    excluded by them. `music_styles` may include UNSPECIFIED (a music item with no style evidence).
+    """
     statuses: tuple[AIStatus, ...] = ()
     categories: tuple[ContentCategory, ...] = ()
     formats: tuple[FormatType, ...] = ()
     creator_countries: tuple[str, ...] = ()
     discovery_countries: tuple[str, ...] = ()
     languages: tuple[str, ...] = ()
+    vocals: tuple[str, ...] = ()
+    music_styles: tuple[str, ...] = ()
 
 
 def build(
@@ -62,7 +70,12 @@ def build(
         dims = countries.dimensions(
             tuple(markets.get(c.content_id, ())), s.creator_country if found else None, c.language
         )
-        items.append(ClassifiedItem(c, result, dims, found, tuple(s.tags) if found else ()))
+        tags = tuple(s.tags) if found else ()
+        items.append(
+            ClassifiedItem(
+                c, result, dims, found, tags, music_rules.profile(result.category, c.title, tags)
+            )
+        )
     return items
 
 
@@ -92,6 +105,10 @@ def apply(items: Iterable[ClassifiedItem], f: Filters) -> list[ClassifiedItem]:
             if not set(have) & set(f.discovery_countries):
                 continue
         if not _match(i.country.language_code, f.languages):
+            continue
+        if f.vocals and not set(music_rules.by_vocal(i.music)) & set(f.vocals):
+            continue
+        if f.music_styles and not set(music_rules.by_style(i.music)) & set(f.music_styles):
             continue
         out.append(i)
     return out
@@ -152,6 +169,14 @@ def by_discovery_country(i: ClassifiedItem) -> list[str]:
 
 def by_language(i: ClassifiedItem) -> list[str]:
     return [i.country.language_code or UNKNOWN]
+
+
+def by_vocal(i: ClassifiedItem) -> list[str]:
+    return music_rules.by_vocal(i.music)
+
+
+def by_music_style(i: ClassifiedItem) -> list[str]:
+    return music_rules.by_style(i.music)
 
 
 def by_published_day(i: ClassifiedItem) -> list[str]:

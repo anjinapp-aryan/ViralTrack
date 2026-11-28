@@ -262,9 +262,19 @@ export interface components {
              * @enum {string}
              */
             basis: "creator" | "discovery";
+            /**
+             * Country Source
+             * @description creator_declared_channel_country (self-declared, unverified) or viraltrack_regional_collection (the market ViralTrack collected in); never inferred from language
+             */
+            country_source: string;
             /** Data */
             data: components["schemas"]["CountryRow"][];
             meta: components["schemas"]["CorpusMeta"];
+            /**
+             * Total Items
+             * @description matching items; with discovery markets one item may be in several rows
+             */
+            total_items: number;
         };
         /** AIOpportunities */
         AIOpportunities: {
@@ -371,10 +381,20 @@ export interface components {
             /** By Language */
             by_language: components["schemas"]["Count"][];
             /**
+             * By Music Style
+             * @description matching AI music items only, by style; an item with several styles counts once in each, UNSPECIFIED = no style evidence
+             */
+            by_music_style: components["schemas"]["Count"][];
+            /**
              * By Status
              * @description all examined items except excluded ones, by AI status
              */
             by_status: components["schemas"]["Count"][];
+            /**
+             * By Vocal
+             * @description matching AI music items only, by vocal presence
+             */
+            by_vocal: components["schemas"]["Count"][];
             /**
              * Matching
              * @description items matching every filter
@@ -392,6 +412,8 @@ export interface components {
             classification: components["schemas"]["AIClassificationOut"];
             country: components["schemas"]["CountryOut"];
             format: components["schemas"]["FormatOut"];
+            /** @description null when the item is not AI music (not applicable) */
+            music: components["schemas"]["MusicOut"] | null;
             video: components["schemas"]["Video"];
         };
         /**
@@ -565,8 +587,12 @@ export interface components {
             by_format: components["schemas"]["Count"][];
             /** By Language */
             by_language: components["schemas"]["Count"][];
+            /** By Music Style */
+            by_music_style: components["schemas"]["Count"][];
             /** By Published Day */
             by_published_day: components["schemas"]["Count"][];
+            /** By Status */
+            by_status: components["schemas"]["Count"][];
             /**
              * Country
              * @description ISO 3166-1 alpha-2 code, or 'unknown'
@@ -574,6 +600,8 @@ export interface components {
             country: string;
             /** Items */
             items: number;
+            /** Newest Published At */
+            newest_published_at: string | null;
         };
         /** CreativeBrief */
         CreativeBrief: {
@@ -882,6 +910,32 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /**
+         * MusicOut
+         * @description Music subcategories of an AI music item, from explicit wording only (ai-music-rules).
+         */
+        MusicOut: {
+            /** Rules Version */
+            rules_version: string;
+            /**
+             * Style Evidence
+             * @description the term that matched each style, and where
+             */
+            style_evidence: string[];
+            /**
+             * Styles
+             * @description empty when no style term appears; never guessed
+             */
+            styles: ("DEVOTIONAL" | "ROMANTIC_EMOTIONAL" | "CINEMATIC" | "BACKGROUND_AMBIENT")[];
+            /**
+             * Vocal
+             * @description UNKNOWN when no wording says, or the wording contradicts itself
+             * @enum {string}
+             */
+            vocal: "VOCAL" | "INSTRUMENTAL" | "UNKNOWN";
+            /** Vocal Reason */
+            vocal_reason: string;
+        };
         /** Opportunity */
         Opportunity: {
             assessment: components["schemas"]["Assessment"];
@@ -1124,6 +1178,10 @@ export interface operations {
                 discovery_country?: string[] | null;
                 /** @description language codes or 'unknown' */
                 language?: string[] | null;
+                /** @description AI music only: VOCAL, INSTRUMENTAL or UNKNOWN */
+                vocal?: ("VOCAL" | "INSTRUMENTAL" | "UNKNOWN")[] | null;
+                /** @description AI music only; UNSPECIFIED = a music item with no style evidence */
+                music_style?: ("DEVOTIONAL" | "ROMANTIC_EMOTIONAL" | "CINEMATIC" | "BACKGROUND_AMBIENT" | "UNSPECIFIED")[] | null;
                 sort?: "views" | "published_at";
                 platform?: "youtube" | "instagram" | "tiktok";
                 page?: number;
@@ -1194,6 +1252,10 @@ export interface operations {
                 /** @description limit to these ISO codes or 'unknown' */
                 country?: string[] | null;
                 language?: string[] | null;
+                /** @description AI music only: VOCAL, INSTRUMENTAL or UNKNOWN */
+                vocal?: ("VOCAL" | "INSTRUMENTAL" | "UNKNOWN")[] | null;
+                /** @description AI music only; UNSPECIFIED = a music item with no style evidence */
+                music_style?: ("DEVOTIONAL" | "ROMANTIC_EMOTIONAL" | "CINEMATIC" | "BACKGROUND_AMBIENT" | "UNSPECIFIED")[] | null;
                 platform?: "youtube" | "instagram" | "tiktok";
             };
             header?: never;
@@ -1261,6 +1323,10 @@ export interface operations {
                 creator_country?: string[] | null;
                 discovery_country?: string[] | null;
                 language?: string[] | null;
+                /** @description AI music only: VOCAL, INSTRUMENTAL or UNKNOWN */
+                vocal?: ("VOCAL" | "INSTRUMENTAL" | "UNKNOWN")[] | null;
+                /** @description AI music only; UNSPECIFIED = a music item with no style evidence */
+                music_style?: ("DEVOTIONAL" | "ROMANTIC_EMOTIONAL" | "CINEMATIC" | "BACKGROUND_AMBIENT" | "UNSPECIFIED")[] | null;
                 min_items?: number;
                 limit?: number;
                 platform?: "youtube" | "instagram" | "tiktok";
@@ -1329,6 +1395,10 @@ export interface operations {
                 creator_country?: string[] | null;
                 discovery_country?: string[] | null;
                 language?: string[] | null;
+                /** @description AI music only: VOCAL, INSTRUMENTAL or UNKNOWN */
+                vocal?: ("VOCAL" | "INSTRUMENTAL" | "UNKNOWN")[] | null;
+                /** @description AI music only; UNSPECIFIED = a music item with no style evidence */
+                music_style?: ("DEVOTIONAL" | "ROMANTIC_EMOTIONAL" | "CINEMATIC" | "BACKGROUND_AMBIENT" | "UNSPECIFIED")[] | null;
                 platform?: "youtube" | "instagram" | "tiktok";
             };
             header?: never;

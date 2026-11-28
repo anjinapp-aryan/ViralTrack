@@ -28,6 +28,15 @@ export const CATEGORIES = [
   'NORMAL_NON_AI',
   'UNKNOWN',
 ] as const
+export const VOCALS = ['VOCAL', 'INSTRUMENTAL', 'UNKNOWN'] as const
+/** UNSPECIFIED = an AI music item whose wording names no style. */
+export const MUSIC_STYLES = [
+  'DEVOTIONAL',
+  'ROMANTIC_EMOTIONAL',
+  'CINEMATIC',
+  'BACKGROUND_AMBIENT',
+  'UNSPECIFIED',
+] as const
 /** URL format choices. live_other = a live or upcoming broadcast, or no usable length. */
 export const FORMAT_CHOICES = ['short_form', 'long_form', 'live_other'] as const
 const FORMAT_PARAM: Record<
@@ -56,6 +65,8 @@ export const aiSearchSchema = z.object({
   basis: z.enum(['creator', 'discovery']).optional().catch(undefined),
   country: list(z.string().regex(CODE)),
   language: list(z.string().regex(LANG)),
+  vocal: list(z.enum(VOCALS)),
+  style: list(z.enum(MUSIC_STYLES)),
   sort: z.enum(['views', 'published_at']).optional().catch(undefined),
   page: z.number().int().min(1).max(20).optional().catch(undefined),
 })
@@ -69,6 +80,8 @@ type Common = {
   category?: AiSummaryParams['category']
   format?: AiSummaryParams['format']
   language?: string[]
+  vocal?: AiSummaryParams['vocal']
+  music_style?: AiSummaryParams['music_style']
   platform: 'youtube'
 }
 
@@ -83,6 +96,8 @@ function common(s: AiSearch, scope?: readonly Category[]): Common {
   else if (scope) p.category = [...scope]
   if (s.format) p.format = FORMAT_PARAM[s.format]
   if (s.language?.length) p.language = s.language
+  if (s.vocal?.length) p.vocal = s.vocal
+  if (s.style?.length) p.music_style = s.style
   return p
 }
 
@@ -138,6 +153,8 @@ export function activeFilters(s: AiSearch): number {
     s.format,
     s.country?.length,
     s.language?.length,
+    s.vocal?.length,
+    s.style?.length,
   ].filter(Boolean).length
 }
 

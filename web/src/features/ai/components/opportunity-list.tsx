@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge'
 import {
   CATEGORY_LABEL,
   FORMAT_LABEL,
+  LEVEL_TEXT,
   STATUS_LABEL,
   countryName,
   label,
@@ -26,19 +27,6 @@ function Field({
       <dd className='text-sm'>{children}</dd>
     </div>
   )
-}
-
-const LEVEL_TEXT: Record<string, string> = {
-  not_enough_data: 'Not enough data',
-  fresh: 'Fresh',
-  recent: 'Recent',
-  established: 'Established',
-  unknown: 'Unknown',
-  low: 'Low',
-  moderate: 'Moderate',
-  medium: 'Medium',
-  high: 'High',
-  owner_assessment_required: 'Your call',
 }
 
 function Dimension({

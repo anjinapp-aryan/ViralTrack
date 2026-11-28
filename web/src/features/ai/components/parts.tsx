@@ -177,39 +177,78 @@ export function StatTile({
 }
 
 /**
+ * A card with the shared header (title + one-line description). With `id`, the title names the card, so
+ * it becomes a labelled region.
+ */
+export function Panel({
+  title,
+  description,
+  id,
+  children,
+  className,
+}: {
+  title: string
+  description?: React.ReactNode
+  id?: string
+  children: React.ReactNode
+  className?: string
+}) {
+  return (
+    <section
+      aria-labelledby={id}
+      className={cn(
+        'flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs',
+        className
+      )}
+    >
+      <div>
+        <h3 id={id} className='text-sm font-semibold'>
+          {title}
+        </h3>
+        {description && (
+          <p className='text-xs text-muted-foreground'>{description}</p>
+        )}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+/**
  * Horizontal bars for one measure (items in the collected corpus). One hue, length = count, every value
- * written next to its bar, so the list also works as a table.
+ * written next to its bar, so the list also works as a table (the bar itself is decorative). Only the keys
+ * the API returned are drawn: a missing key is never drawn as a zero bar, and no data at all says so.
  */
 export function BarList({
   title,
   description,
   counts,
   name,
-  empty = 'No items in this window.',
+  empty = 'No matching items',
   max = 10,
+  id,
+  footer,
 }: {
   title: string
-  description?: string
+  description?: React.ReactNode
   counts: Count[]
   name: (key: string) => string
   empty?: string
   max?: number
+  /** Names the card by its title (a labelled region). */
+  id?: string
+  /** Extra content under the bars, e.g. a value that is unavailable. */
+  footer?: React.ReactNode
 }) {
   const shown = counts.slice(0, max)
   const rest = counts.slice(max).reduce((a, c) => a + c.count, 0)
   const top = Math.max(1, ...shown.map((c) => c.count))
   return (
-    <section className='flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs'>
-      <div>
-        <h3 className='text-sm font-semibold'>{title}</h3>
-        {description && (
-          <p className='text-xs text-muted-foreground'>{description}</p>
-        )}
-      </div>
+    <Panel title={title} description={description} id={id}>
       {shown.length === 0 ? (
         <p className='text-sm text-muted-foreground'>{empty}</p>
       ) : (
-        <ul className='flex flex-col gap-1.5'>
+        <ul aria-label={title} className='flex flex-col gap-1.5'>
           {shown.map((c) => (
             <li
               key={c.key}
@@ -217,7 +256,7 @@ export function BarList({
               title={`${name(c.key)}: ${c.count} items`}
             >
               <span className='truncate'>{name(c.key)}</span>
-              <span className='h-2 rounded-full bg-muted'>
+              <span aria-hidden className='h-2 rounded-full bg-muted'>
                 <span
                   className='block h-full rounded-full bg-primary'
                   style={{ width: `${(c.count / top) * 100}%` }}
@@ -235,7 +274,8 @@ export function BarList({
           )}
         </ul>
       )}
-    </section>
+      {footer}
+    </Panel>
   )
 }
 

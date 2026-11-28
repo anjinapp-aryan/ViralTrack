@@ -7,17 +7,15 @@ import { Button } from '@/components/ui/button'
 import { AiFilters } from '../components/ai-filters'
 import { AiVideoCard } from '../components/ai-video-card'
 import { Loaded } from '../components/loaded'
-import { BarList, CorpusStrip, EmptyNote, StatTile } from '../components/parts'
 import {
-  CONFIDENCE_LABEL,
-  STATUS_HINT,
-  STATUS_LABEL,
-  VERIFIED_SHORTS_UNAVAILABLE,
-  countOf,
-  countryName,
-  label,
-  languageName,
-} from '../labels'
+  MusicBreakdown,
+  VideoBreakdown,
+} from '../components/overview-breakdowns'
+import { OverviewDistribution } from '../components/overview-distribution'
+import { OverviewOpportunities } from '../components/overview-opportunities'
+import { OverviewSample } from '../components/overview-sample'
+import { CorpusStrip, EmptyNote, StatTile } from '../components/parts'
+import { STATUS_HINT, STATUS_LABEL, countOf } from '../labels'
 import {
   DEFAULT_STATUSES,
   STATUSES,
@@ -125,75 +123,36 @@ function Breakdown({ s, search }: { s: AiSummary; search: AiSearch }) {
   const statuses = (search.status ?? [...DEFAULT_STATUSES])
     .map((x) => STATUS_LABEL[x])
     .join(', ')
-  const fmt = s.by_format
   return (
-    <>
-      <section aria-labelledby='category-title' className='flex flex-col gap-3'>
-        <div>
-          <h2 id='category-title' className='text-base font-semibold'>
-            AI content categories
-          </h2>
-          <p className='text-sm text-muted-foreground'>
-            Videos matching every filter ({statuses}).
-          </p>
-        </div>
-        <ul className='grid grid-cols-2 gap-3 xl:grid-cols-4'>
-          {PRIMARY.map((p) => (
-            <li key={p.key}>
-              <StatTile
-                label={p.title}
-                value={countOf(s.by_category, p.key)}
-                to={p.to}
-                search={{ ...search, category: [p.key], page: undefined }}
-              />
-            </li>
-          ))}
-        </ul>
-        {countOf(s.by_category, 'UNKNOWN') > 0 && (
-          <p className='text-xs text-muted-foreground'>
-            {countOf(s.by_category, 'UNKNOWN')} matching AI videos have no
-            category: the evidence does not say whether video or audio is the
-            product.
-          </p>
-        )}
-      </section>
-      <section aria-labelledby='format-title' className='flex flex-col gap-3'>
-        <div>
-          <h2 id='format-title' className='text-base font-semibold'>
-            Format
-          </h2>
-          <p className='text-sm text-muted-foreground'>
-            Videos matching every filter ({statuses}).
-          </p>
-        </div>
-        <ul className='grid grid-cols-2 gap-3 xl:grid-cols-4'>
-          <li>
+    <section aria-labelledby='category-title' className='flex flex-col gap-3'>
+      <div>
+        <h2 id='category-title' className='text-base font-semibold'>
+          AI content categories
+        </h2>
+        <p className='text-sm text-muted-foreground'>
+          Videos matching every filter ({statuses}).
+        </p>
+      </div>
+      <ul className='grid grid-cols-2 gap-3 xl:grid-cols-4'>
+        {PRIMARY.map((p) => (
+          <li key={p.key}>
             <StatTile
-              label='Platform-verified Shorts'
-              value={null}
-              unavailable={VERIFIED_SHORTS_UNAVAILABLE}
+              label={p.title}
+              value={countOf(s.by_category, p.key)}
+              to={p.to}
+              search={{ ...search, category: [p.key], page: undefined }}
             />
           </li>
-          <li>
-            <StatTile
-              label='Short-form by duration (≤ 3 min)'
-              value={countOf(fmt, 'short_form')}
-              hint='length only; not verified as a Short'
-            />
-          </li>
-          <li>
-            <StatTile label='Long-form' value={countOf(fmt, 'long_form')} />
-          </li>
-          <li>
-            <StatTile
-              label='Live / other'
-              value={countOf(fmt, 'live') + countOf(fmt, 'unknown')}
-              hint='live or upcoming broadcasts, or no usable length'
-            />
-          </li>
-        </ul>
-      </section>
-    </>
+        ))}
+      </ul>
+      {countOf(s.by_category, 'UNKNOWN') > 0 && (
+        <p className='text-xs text-muted-foreground'>
+          {countOf(s.by_category, 'UNKNOWN')} matching AI videos have no
+          category: the evidence does not say whether video or audio is the
+          product.
+        </p>
+      )}
+    </section>
   )
 }
 
@@ -266,38 +225,15 @@ export function OverviewPage() {
       <Loaded q={summary} label='Overview'>
         {(s) => (
           <>
+            <OverviewSample meta={s.meta} />
             <CorpusStrip meta={s.meta} />
             <Funnel s={s} search={search} />
             {s.matching === 0 && <NoMatches s={s} search={search} />}
             <Breakdown s={s} search={search} />
-            <div className='grid gap-3 lg:grid-cols-3'>
-              <BarList
-                title={
-                  basis === 'creator'
-                    ? 'Creator country (declared)'
-                    : 'Discovery market'
-                }
-                description='Matching videos; unknown stays unknown'
-                counts={
-                  basis === 'creator'
-                    ? s.by_creator_country
-                    : s.by_discovery_country
-                }
-                name={countryName}
-              />
-              <BarList
-                title='Language'
-                description='Matching videos'
-                counts={s.by_language}
-                name={languageName}
-              />
-              <BarList
-                title='Classification evidence'
-                description='How strong the evidence is for the matching videos'
-                counts={s.by_confidence}
-                name={(k) => label(CONFIDENCE_LABEL, k)}
-              />
-            </div>
+            <OverviewDistribution s={s} />
+            <MusicBreakdown s={s} search={search} />
+            <VideoBreakdown s={s} search={search} />
+            <OverviewOpportunities search={search} />
             <section
               aria-labelledby='recent-title'
               className='flex flex-col gap-3'

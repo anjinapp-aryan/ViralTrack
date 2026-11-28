@@ -672,3 +672,123 @@ def test_opportunity_api_carries_the_assessment_and_brief_production_fields():
     }
     assert o["brief"]["production_difficulty"] == o["assessment"]["reproducibility"]["production_difficulty"]
     assert o["brief"]["tool_requirements"]
+
+
+# ---- J. AI music subcategories (ai-music-rules/1.0.0) -----------------------------------------------------
+
+from viraltrack.intelligence import music  # noqa: E402
+
+MV, MA = ContentCategory.AI_MUSIC_VIDEO, ContentCategory.AI_MUSIC_AUDIO
+
+
+@pytest.mark.parametrize(
+    "title, tags, vocal",
+    [
+        ("Amma lyrical song | AI music", (), music.Vocal.VOCAL),
+        ("AI song", ("aivocals",), music.Vocal.VOCAL),
+        ("Calm piano instrumental | AI music", (), music.Vocal.INSTRUMENTAL),
+        ("AI flute music for meditation", (), music.Vocal.INSTRUMENTAL),
+        ("AI song", (), music.Vocal.UNKNOWN),  # "song" alone is not evidence of vocals
+        ("Lyrics + instrumental version | AI song", (), music.Vocal.UNKNOWN),  # contradictory
+    ],
+)
+def test_vocal_presence_needs_explicit_wording(title, tags, vocal):
+    p = music.profile(MA, title, tags)
+    assert p.vocal is vocal and p.vocal_reason
+
+
+@pytest.mark.parametrize(
+    "title, tags, styles",
+    [
+        ("Hanuman Chalisa AI bhajan", (), {music.MusicStyle.DEVOTIONAL}),
+        ("ಭಕ್ತಿ ಗೀತೆ AI song", (), {music.MusicStyle.DEVOTIONAL}),
+        ("Sad love song | AI music", (), {music.MusicStyle.ROMANTIC_EMOTIONAL}),
+        ("AI song", ("prema",), {music.MusicStyle.ROMANTIC_EMOTIONAL}),
+        ("Epic orchestral AI music", (), {music.MusicStyle.CINEMATIC}),
+        ("lofi beats to study | AI music #lofi", (), {music.MusicStyle.BACKGROUND_AMBIENT}),
+        (
+            "Emotional devotional AI song",
+            (),
+            {music.MusicStyle.DEVOTIONAL, music.MusicStyle.ROMANTIC_EMOTIONAL},
+        ),
+        ("Krishna AI song", (), set()),  # deity names are never used to infer a style
+    ],
+)
+def test_music_styles_need_an_explicit_term_and_record_it(title, tags, styles):
+    p = music.profile(MV, title, tags)
+    assert set(p.styles) == styles
+    assert len(p.style_evidence) == len(styles)
+    assert all(e.split(":")[0] in {s.value for s in styles} for e in p.style_evidence)
+
+
+def test_music_profile_applies_to_ai_music_only():
+    for category in (
+        ContentCategory.AI_VIDEO_WITH_MUSIC,
+        ContentCategory.AI_NORMAL_VIDEO,
+        ContentCategory.NORMAL_NON_AI,
+        ContentCategory.UNKNOWN,
+    ):
+        assert music.profile(category, "AI bhajan instrumental", ()) is None
+    assert music.by_style(None) == [] and music.by_vocal(None) == []
+    assert music.by_style(music.profile(MA, "AI song", ())) == ["UNSPECIFIED"]
+
+
+def test_music_filters_select_music_items_only(items):
+    kept = corpus.included(items)
+    styled = corpus.apply(kept, corpus.Filters(statuses=tuple(AIStatus), music_styles=("UNSPECIFIED",)))
+    assert styled and all(i.music is not None and not i.music.styles for i in styled)
+    vocal = corpus.apply(kept, corpus.Filters(statuses=tuple(AIStatus), vocals=("UNKNOWN",)))
+    assert all(i.music is not None for i in vocal)
+
+
+def test_ai_content_and_summary_carry_music_dimensions():
+    tc, _ = client()
+    data = tc.get(f"/api/v1/ai/content?period=30d&{ALL_STATUSES}&page_size=100").json()["data"]
+    for v in data:
+        is_music = v["classification"]["category"] in {"AI_MUSIC_VIDEO", "AI_MUSIC_AUDIO"}
+        assert (v["music"] is not None) is is_music
+        if is_music:
+            assert v["music"]["rules_version"] == music.MUSIC_RULES_VERSION and v["music"]["vocal_reason"]
+    s = tc.get("/api/v1/ai/summary?period=30d").json()
+    music_items = sum(
+        c["count"] for c in s["by_category"] if c["key"] in {"AI_MUSIC_VIDEO", "AI_MUSIC_AUDIO"}
+    )
+    assert sum(c["count"] for c in s["by_vocal"]) == music_items
+    assert any("explicit wording" in n for n in s["meta"]["notes"])
+    assert tc.get("/api/v1/ai/content?music_style=JAZZ").status_code == 422
+    assert tc.get("/api/v1/ai/content?vocal=SUNG").status_code == 422
+
+
+def test_music_style_filter_narrows_every_view_consistently():
+    tc, _ = client()
+    q = "period=30d&music_style=UNSPECIFIED"
+    total = tc.get(f"/api/v1/ai/content?{q}").json()["meta"]["total"]
+    assert tc.get(f"/api/v1/ai/summary?{q}").json()["matching"] == total
+    assert tc.get(f"/api/v1/ai/countries?{q}").json()["total_items"] == total
+
+
+# ---- K. country semantics ---------------------------------------------------------------------------------
+
+
+def test_country_rows_state_their_source_and_never_mix_bases():
+    tc, _ = client()
+    creator = tc.get("/api/v1/ai/countries?period=30d").json()
+    market = tc.get("/api/v1/ai/countries?period=30d&basis=discovery").json()
+    assert creator["country_source"] == "creator_declared_channel_country"
+    assert market["country_source"] == "viraltrack_regional_collection"
+    # a creator-country row counts each item once; the rows add up to the matching items
+    assert sum(r["items"] for r in creator["data"]) == creator["total_items"]
+    # discovery markets: one item may be found in several markets, so rows may add up to more
+    assert sum(r["items"] for r in market["data"]) >= market["total_items"]
+    row = {r["country"]: r for r in creator["data"]}["IN"]
+    assert row["newest_published_at"]
+    assert {c["key"] for c in row["by_status"]} <= {"CONFIRMED_AI", "LIKELY_AI"}
+
+
+def test_unknown_creator_country_stays_unknown_even_when_the_language_points_somewhere():
+    tc, _ = client()
+    data = tc.get(f"/api/v1/ai/content?period=30d&{ALL_STATUSES}&page_size=100").json()["data"]
+    for v in data:
+        if v["country"]["creator_country"] is None:
+            assert v["country"]["creator_country_source"] is None
+            assert v["country"]["creator_country_confidence"] == "none"

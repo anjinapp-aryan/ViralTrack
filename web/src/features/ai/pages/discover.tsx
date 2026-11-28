@@ -7,6 +7,7 @@ import { Segmented } from '@/features/discover/components/segmented'
 import { AiFilters } from '../components/ai-filters'
 import { AiVideoCard } from '../components/ai-video-card'
 import { Loaded } from '../components/loaded'
+import { MusicBreakdown } from '../components/music-breakdown'
 import { CorpusStrip, EmptyNote } from '../components/parts'
 import { CATEGORY_LABEL, countOf } from '../labels'
 import {
@@ -19,7 +20,14 @@ import { MUSIC_SCOPE, VIDEO_SCOPE } from '../sections'
 import { useAiSearch } from '../use-ai-search'
 
 /** The video list shared by AI Discover and the focused music and video pages (`scope`). */
-function VideoList({ scope }: { scope?: readonly Category[] }) {
+function VideoList({
+  scope,
+  music,
+}: {
+  scope?: readonly Category[]
+  /** The music page: adds the style and vocal breakdown, which is also their filter. */
+  music?: boolean
+}) {
   const { search, update, reset } = useAiSearch()
   const basis = search.basis ?? 'creator'
   const options = useAiSummary(optionParams(search))
@@ -54,6 +62,16 @@ function VideoList({ scope }: { scope?: readonly Category[] }) {
             }
           />
         </div>
+      )}
+      {music && (
+        <MusicBreakdown
+          summary={scoped.data}
+          pending={scoped.isPending}
+          failed={scoped.isError}
+          onRetry={() => void scoped.refetch()}
+          search={search}
+          onChange={update}
+        />
       )}
       <AiFilters
         search={search}
@@ -135,7 +153,7 @@ export function DiscoverPage() {
 }
 
 export function MusicPage() {
-  return <VideoList scope={MUSIC_SCOPE} />
+  return <VideoList scope={MUSIC_SCOPE} music />
 }
 
 export function VideoPage() {

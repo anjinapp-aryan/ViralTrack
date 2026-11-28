@@ -98,6 +98,11 @@
             "title": "Basis",
             "type": "string"
           },
+          "country_source": {
+            "description": "creator_declared_channel_country (self-declared, unverified) or viraltrack_regional_collection (the market ViralTrack collected in); never inferred from language",
+            "title": "Country Source",
+            "type": "string"
+          },
           "data": {
             "items": {
               "$ref": "#/components/schemas/CountryRow"
@@ -107,11 +112,18 @@
           },
           "meta": {
             "$ref": "#/components/schemas/CorpusMeta"
+          },
+          "total_items": {
+            "description": "matching items; with discovery markets one item may be in several rows",
+            "title": "Total Items",
+            "type": "integer"
           }
         },
         "required": [
           "meta",
           "basis",
+          "country_source",
+          "total_items",
           "data"
         ],
         "title": "AICountries",
@@ -362,12 +374,28 @@
             "title": "By Language",
             "type": "array"
           },
+          "by_music_style": {
+            "description": "matching AI music items only, by style; an item with several styles counts once in each, UNSPECIFIED = no style evidence",
+            "items": {
+              "$ref": "#/components/schemas/Count"
+            },
+            "title": "By Music Style",
+            "type": "array"
+          },
           "by_status": {
             "description": "all examined items except excluded ones, by AI status",
             "items": {
               "$ref": "#/components/schemas/Count"
             },
             "title": "By Status",
+            "type": "array"
+          },
+          "by_vocal": {
+            "description": "matching AI music items only, by vocal presence",
+            "items": {
+              "$ref": "#/components/schemas/Count"
+            },
+            "title": "By Vocal",
             "type": "array"
           },
           "matching": {
@@ -397,6 +425,8 @@
           "by_creator_country",
           "by_discovery_country",
           "by_language",
+          "by_vocal",
+          "by_music_style",
           "recent"
         ],
         "title": "AISummary",
@@ -414,6 +444,17 @@
           "format": {
             "$ref": "#/components/schemas/FormatOut"
           },
+          "music": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MusicOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null when the item is not AI music (not applicable)"
+          },
           "video": {
             "$ref": "#/components/schemas/Video"
           }
@@ -422,7 +463,8 @@
           "video",
           "classification",
           "format",
-          "country"
+          "country",
+          "music"
         ],
         "title": "AIVideo",
         "type": "object"
@@ -856,11 +898,25 @@
             "title": "By Language",
             "type": "array"
           },
+          "by_music_style": {
+            "items": {
+              "$ref": "#/components/schemas/Count"
+            },
+            "title": "By Music Style",
+            "type": "array"
+          },
           "by_published_day": {
             "items": {
               "$ref": "#/components/schemas/Count"
             },
             "title": "By Published Day",
+            "type": "array"
+          },
+          "by_status": {
+            "items": {
+              "$ref": "#/components/schemas/Count"
+            },
+            "title": "By Status",
             "type": "array"
           },
           "country": {
@@ -871,15 +927,30 @@
           "items": {
             "title": "Items",
             "type": "integer"
+          },
+          "newest_published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Newest Published At"
           }
         },
         "required": [
           "country",
           "items",
+          "by_status",
           "by_category",
           "by_format",
           "by_language",
-          "by_published_day"
+          "by_music_style",
+          "by_published_day",
+          "newest_published_at"
         ],
         "title": "CountryRow",
         "type": "object"
@@ -1781,6 +1852,61 @@
         "title": "MomentumOut",
         "type": "object"
       },
+      "MusicOut": {
+        "additionalProperties": false,
+        "description": "Music subcategories of an AI music item, from explicit wording only (ai-music-rules).",
+        "properties": {
+          "rules_version": {
+            "title": "Rules Version",
+            "type": "string"
+          },
+          "style_evidence": {
+            "description": "the term that matched each style, and where",
+            "items": {
+              "type": "string"
+            },
+            "title": "Style Evidence",
+            "type": "array"
+          },
+          "styles": {
+            "description": "empty when no style term appears; never guessed",
+            "items": {
+              "enum": [
+                "DEVOTIONAL",
+                "ROMANTIC_EMOTIONAL",
+                "CINEMATIC",
+                "BACKGROUND_AMBIENT"
+              ],
+              "type": "string"
+            },
+            "title": "Styles",
+            "type": "array"
+          },
+          "vocal": {
+            "description": "UNKNOWN when no wording says, or the wording contradicts itself",
+            "enum": [
+              "VOCAL",
+              "INSTRUMENTAL",
+              "UNKNOWN"
+            ],
+            "title": "Vocal",
+            "type": "string"
+          },
+          "vocal_reason": {
+            "title": "Vocal Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vocal",
+          "vocal_reason",
+          "styles",
+          "style_evidence",
+          "rules_version"
+        ],
+        "title": "MusicOut",
+        "type": "object"
+      },
       "Opportunity": {
         "additionalProperties": false,
         "properties": {
@@ -2627,6 +2753,60 @@
             }
           },
           {
+            "description": "AI music only: VOCAL, INSTRUMENTAL or UNKNOWN",
+            "in": "query",
+            "name": "vocal",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "VOCAL",
+                      "INSTRUMENTAL",
+                      "UNKNOWN"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "AI music only: VOCAL, INSTRUMENTAL or UNKNOWN",
+              "title": "Vocal"
+            }
+          },
+          {
+            "description": "AI music only; UNSPECIFIED = a music item with no style evidence",
+            "in": "query",
+            "name": "music_style",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "DEVOTIONAL",
+                      "ROMANTIC_EMOTIONAL",
+                      "CINEMATIC",
+                      "BACKGROUND_AMBIENT",
+                      "UNSPECIFIED"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "AI music only; UNSPECIFIED = a music item with no style evidence",
+              "title": "Music Style"
+            }
+          },
+          {
             "in": "query",
             "name": "sort",
             "required": false,
@@ -2888,6 +3068,60 @@
             }
           },
           {
+            "description": "AI music only: VOCAL, INSTRUMENTAL or UNKNOWN",
+            "in": "query",
+            "name": "vocal",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "VOCAL",
+                      "INSTRUMENTAL",
+                      "UNKNOWN"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "AI music only: VOCAL, INSTRUMENTAL or UNKNOWN",
+              "title": "Vocal"
+            }
+          },
+          {
+            "description": "AI music only; UNSPECIFIED = a music item with no style evidence",
+            "in": "query",
+            "name": "music_style",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "DEVOTIONAL",
+                      "ROMANTIC_EMOTIONAL",
+                      "CINEMATIC",
+                      "BACKGROUND_AMBIENT",
+                      "UNSPECIFIED"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "AI music only; UNSPECIFIED = a music item with no style evidence",
+              "title": "Music Style"
+            }
+          },
+          {
             "in": "query",
             "name": "platform",
             "required": false,
@@ -3125,6 +3359,60 @@
                 }
               ],
               "title": "Language"
+            }
+          },
+          {
+            "description": "AI music only: VOCAL, INSTRUMENTAL or UNKNOWN",
+            "in": "query",
+            "name": "vocal",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "VOCAL",
+                      "INSTRUMENTAL",
+                      "UNKNOWN"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "AI music only: VOCAL, INSTRUMENTAL or UNKNOWN",
+              "title": "Vocal"
+            }
+          },
+          {
+            "description": "AI music only; UNSPECIFIED = a music item with no style evidence",
+            "in": "query",
+            "name": "music_style",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "DEVOTIONAL",
+                      "ROMANTIC_EMOTIONAL",
+                      "CINEMATIC",
+                      "BACKGROUND_AMBIENT",
+                      "UNSPECIFIED"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "AI music only; UNSPECIFIED = a music item with no style evidence",
+              "title": "Music Style"
             }
           },
           {
@@ -3375,6 +3663,60 @@
                 }
               ],
               "title": "Language"
+            }
+          },
+          {
+            "description": "AI music only: VOCAL, INSTRUMENTAL or UNKNOWN",
+            "in": "query",
+            "name": "vocal",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "VOCAL",
+                      "INSTRUMENTAL",
+                      "UNKNOWN"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "AI music only: VOCAL, INSTRUMENTAL or UNKNOWN",
+              "title": "Vocal"
+            }
+          },
+          {
+            "description": "AI music only; UNSPECIFIED = a music item with no style evidence",
+            "in": "query",
+            "name": "music_style",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "DEVOTIONAL",
+                      "ROMANTIC_EMOTIONAL",
+                      "CINEMATIC",
+                      "BACKGROUND_AMBIENT",
+                      "UNSPECIFIED"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "AI music only; UNSPECIFIED = a music item with no style evidence",
+              "title": "Music Style"
             }
           },
           {

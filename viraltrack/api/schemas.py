@@ -257,11 +257,29 @@ class CountryOut(_Strict):
     )
 
 
+VocalName = Literal["VOCAL", "INSTRUMENTAL", "UNKNOWN"]
+MusicStyleName = Literal["DEVOTIONAL", "ROMANTIC_EMOTIONAL", "CINEMATIC", "BACKGROUND_AMBIENT"]
+MusicStyleFilter = Literal[
+    "DEVOTIONAL", "ROMANTIC_EMOTIONAL", "CINEMATIC", "BACKGROUND_AMBIENT", "UNSPECIFIED"
+]
+
+
+class MusicOut(_Strict):
+    """Music subcategories of an AI music item, from explicit wording only (ai-music-rules)."""
+
+    vocal: VocalName = Field(description="UNKNOWN when no wording says, or the wording contradicts itself")
+    vocal_reason: str
+    styles: list[MusicStyleName] = Field(description="empty when no style term appears; never guessed")
+    style_evidence: list[str] = Field(description="the term that matched each style, and where")
+    rules_version: str
+
+
 class AIVideo(_Strict):
     video: Video
     classification: AIClassificationOut
     format: FormatOut
     country: CountryOut
+    music: MusicOut | None = Field(description="null when the item is not AI music (not applicable)")
 
 
 class Count(_Strict):
@@ -309,21 +327,36 @@ class AISummary(_Strict):
     by_creator_country: list[Count]
     by_discovery_country: list[Count]
     by_language: list[Count]
+    by_vocal: list[Count] = Field(description="matching AI music items only, by vocal presence")
+    by_music_style: list[Count] = Field(
+        description="matching AI music items only, by style; an item with several styles counts once in "
+        "each, UNSPECIFIED = no style evidence"
+    )
     recent: list[AIVideo] = Field(description="the most recently published matching items")
 
 
 class CountryRow(_Strict):
     country: str = Field(description="ISO 3166-1 alpha-2 code, or 'unknown'")
     items: int
+    by_status: list[Count]
     by_category: list[Count]
     by_format: list[Count]
     by_language: list[Count]
+    by_music_style: list[Count]
     by_published_day: list[Count]
+    newest_published_at: datetime | None
 
 
 class AICountries(_Strict):
     meta: CorpusMeta
     basis: Literal["creator", "discovery"]
+    country_source: str = Field(
+        description="creator_declared_channel_country (self-declared, unverified) or "
+        "viraltrack_regional_collection (the market ViralTrack collected in); never inferred from language"
+    )
+    total_items: int = Field(
+        description="matching items; with discovery markets one item may be in several rows"
+    )
     data: list[CountryRow]
 
 

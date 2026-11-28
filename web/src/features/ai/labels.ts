@@ -40,6 +40,45 @@ export const FORMAT_LABEL: Record<string, string> = {
 export const VERIFIED_SHORTS_UNAVAILABLE =
   'Unavailable: the YouTube Data API reports no Shorts flag, so no video can be verified as a YouTube Short. Short-form here means a length of 3 minutes or less.'
 
+export const VOCAL_LABEL: Record<string, string> = {
+  VOCAL: 'Vocal',
+  INSTRUMENTAL: 'Instrumental',
+  UNKNOWN: 'Vocals not stated',
+}
+
+export const MUSIC_STYLE_LABEL: Record<string, string> = {
+  DEVOTIONAL: 'Devotional',
+  ROMANTIC_EMOTIONAL: 'Romantic / emotional',
+  CINEMATIC: 'Cinematic / epic',
+  BACKGROUND_AMBIENT: 'Background / lo-fi / ambient',
+  UNSPECIFIED: 'Style not stated',
+}
+
+/** Shown wherever music styles or vocal presence are chosen or counted. */
+export const MUSIC_RULES_HINT =
+  'From explicit wording in titles and creator tags only. "Not stated" means the wording does not say, not that the style is absent.'
+
+export const COUNTRY_SOURCE_LABEL: Record<string, string> = {
+  creator_declared_channel_country:
+    'Creator country: declared by the channel, unverified. Never inferred from language or title.',
+  viraltrack_regional_collection:
+    'Discovery market: the country ViralTrack collected in. Not the creator’s country and not the audience.',
+}
+
+/** Opportunity assessment levels (docs/ai-intelligence/OPPORTUNITY_ASSESSMENT.md). */
+export const LEVEL_TEXT: Record<string, string> = {
+  not_enough_data: 'Not enough data',
+  fresh: 'Fresh',
+  recent: 'Recent',
+  established: 'Established',
+  unknown: 'Unknown',
+  low: 'Low',
+  moderate: 'Moderate',
+  medium: 'Medium',
+  high: 'High',
+  owner_assessment_required: 'Your call',
+}
+
 export const CONFIDENCE_LABEL: Record<string, string> = {
   high: 'High evidence',
   medium: 'Medium evidence',
