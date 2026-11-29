@@ -1,5 +1,13 @@
-import { CloudOff, RefreshCw, SearchX, TriangleAlert } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import {
+  CloudOff,
+  Hourglass,
+  RefreshCw,
+  SearchX,
+  TriangleAlert,
+} from 'lucide-react'
 import { ApiError } from '@/lib/api/client'
+import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { RESULTS_GRID } from './grid'
@@ -91,16 +99,96 @@ const MESSAGES: Record<string, { title: string; body: string }> = {
   },
 }
 
-/** Retry is always a click: nothing is repeated automatically. */
-export function ErrorResults({
-  error,
-  onRetry,
-  retrying,
-}: {
+type ErrorProps = {
   error: unknown
   onRetry: () => void
   retrying: boolean
-}) {
+}
+
+/** Whole seconds left until `error`'s Retry-After ends; 0 when there is none or it has passed. */
+function useSecondsLeft(error: unknown): number {
+  const retryAt = error instanceof ApiError ? error.retryAt : undefined
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (retryAt === undefined) return
+    const tick = () => {
+      const t = Date.now()
+      setNow(t)
+      if (t >= retryAt) clearInterval(id)
+    }
+    const id = setInterval(tick, 250)
+    tick()
+    return () => clearInterval(id)
+  }, [retryAt])
+  if (retryAt === undefined) return 0
+  return Math.max(0, Math.ceil((retryAt - now) / 1000))
+}
+
+function isRateLimited(error: unknown) {
+  return error instanceof ApiError && error.code === 'rate_limited'
+}
+
+/**
+ * A one-line notice for a failed request: used for a rate limit (which is a pause, not a failure or an
+ * empty result) and above results that are still shown from an earlier answer. Retry is always a click;
+ * after a rate limit it stays disabled until the server's Retry-After has passed.
+ */
+export function ErrorBanner({ error, onRetry, retrying }: ErrorProps) {
+  const limited = isRateLimited(error)
+  const left = useSecondsLeft(error)
+  const known = MESSAGES[error instanceof ApiError ? error.code : 'unknown']
+  const title = limited
+    ? 'Paused — the data service asked us to wait'
+    : (known?.title ?? 'The latest request failed')
+  const body = limited
+    ? 'Too many requests reached the data service in a short time. Nothing was hidden or lost.'
+    : (known?.body ??
+      (error instanceof Error ? error.message : 'The request failed.'))
+  return (
+    <div
+      data-testid='error-banner'
+      className={cn(
+        'flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-3 py-2 text-sm',
+        limited
+          ? 'border-amber-500/50 bg-amber-500/10'
+          : 'border-destructive/40 bg-destructive/5'
+      )}
+    >
+      <div role='alert' className='flex min-w-0 flex-1 items-start gap-2'>
+        {limited ? (
+          <Hourglass aria-hidden className='mt-0.5 size-4 shrink-0' />
+        ) : (
+          <TriangleAlert aria-hidden className='mt-0.5 size-4 shrink-0' />
+        )}
+        <p className='min-w-0'>
+          <span className='font-medium'>{title}.</span>{' '}
+          <span className='text-muted-foreground'>{body}</span>
+        </p>
+      </div>
+      <div className='flex shrink-0 items-center gap-2'>
+        {left > 0 && (
+          <span className='text-muted-foreground tabular-nums'>
+            Retry in {left}s
+          </span>
+        )}
+        <Button
+          variant='outline'
+          size='sm'
+          onClick={onRetry}
+          disabled={retrying || left > 0}
+        >
+          <RefreshCw aria-hidden className={retrying ? 'animate-spin' : ''} />
+          Retry
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+/** Retry is always a click: nothing is repeated automatically. */
+export function ErrorResults({ error, onRetry, retrying }: ErrorProps) {
+  if (isRateLimited(error))
+    return <ErrorBanner error={error} onRetry={onRetry} retrying={retrying} />
   const code = error instanceof ApiError ? error.code : 'unknown'
   const known = MESSAGES[code]
   const unreachable = code === 'api_unreachable'

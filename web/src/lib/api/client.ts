@@ -27,6 +27,26 @@ export type CreatorsParams = NonNullable<
 export type CreatorVideosParams = NonNullable<
   paths['/api/v1/creators/{creator_id}/videos']['get']['parameters']['query']
 >
+export type AiVideo = Schemas['AIVideo']
+export type AiSummary = Schemas['AISummary']
+export type AiCountries = Schemas['AICountries']
+export type AiOpportunities = Schemas['AIOpportunities']
+export type AiOpportunity = Schemas['Opportunity']
+export type CorpusMeta = Schemas['CorpusMeta']
+export type Count = Schemas['Count']
+export type CountryRow = Schemas['CountryRow']
+export type AiContentParams = NonNullable<
+  paths['/api/v1/ai/content']['get']['parameters']['query']
+>
+export type AiSummaryParams = NonNullable<
+  paths['/api/v1/ai/summary']['get']['parameters']['query']
+>
+export type AiCountriesParams = NonNullable<
+  paths['/api/v1/ai/countries']['get']['parameters']['query']
+>
+export type AiOpportunitiesParams = NonNullable<
+  paths['/api/v1/ai/opportunities']['get']['parameters']['query']
+>
 
 // `fetch` is looked up on every request (not captured once), so the page always uses the current one.
 export const api = createClient<paths>({
@@ -34,17 +54,44 @@ export const api = createClient<paths>({
   fetch: (request) => globalThis.fetch(request),
 })
 
-/** A failed API call. `status` 0 means the API could not be reached at all. */
+/**
+ * A failed API call. `status` 0 means the API could not be reached at all. `retryAfterSeconds` is the
+ * server's `Retry-After` (a 429 or 503 asking the client to wait), when it sent one.
+ */
 export class ApiError extends Error {
   readonly status: number
   readonly code: string
+  readonly retryAfterSeconds?: number
+  /** When the wait ends (epoch ms), fixed when the answer arrived. */
+  readonly retryAt?: number
 
-  constructor(status: number, code: string, message: string) {
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    retryAfterSeconds?: number
+  ) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.code = code
+    this.retryAfterSeconds = retryAfterSeconds
+    if (retryAfterSeconds !== undefined)
+      this.retryAt = Date.now() + retryAfterSeconds * 1000
   }
+}
+
+/** `Retry-After` as whole seconds from now: delay-seconds or an HTTP-date (RFC 9110 §10.2.3). */
+export function parseRetryAfter(
+  value: string | null | undefined,
+  now: number = Date.now()
+): number | undefined {
+  const v = value?.trim()
+  if (!v) return undefined
+  if (/^\d+$/.test(v)) return Number(v)
+  const at = Date.parse(v)
+  if (Number.isNaN(at)) return undefined
+  return Math.max(0, Math.ceil((at - now) / 1000))
 }
 
 type Result<T> = { data?: T; error?: unknown; response: Response }
@@ -69,6 +116,7 @@ export async function unwrap<T>(request: Promise<Result<T>>): Promise<T> {
   throw new ApiError(
     result.response.status,
     envelope?.error?.code ?? 'http_error',
-    envelope?.error?.message ?? `Request failed (${result.response.status})`
+    envelope?.error?.message ?? `Request failed (${result.response.status})`,
+    parseRetryAfter(result.response.headers.get('Retry-After'))
   )
 }

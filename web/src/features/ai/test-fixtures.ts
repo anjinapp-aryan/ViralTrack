@@ -1,0 +1,315 @@
+/** Synthetic API answers shared by the AI page tests. Shapes follow the OpenAPI contract exactly. */
+import { capabilities, ready, video } from '@/test-utils/fixtures'
+import { json } from '@/test-utils/render-app'
+import axe from 'axe-core'
+import type {
+  AiCountries,
+  AiOpportunities,
+  AiSummary,
+  AiVideo,
+  CorpusMeta,
+} from '@/lib/api/client'
+
+export const NOW = new Date().toISOString()
+
+export function meta(overrides: Partial<CorpusMeta> = {}): CorpusMeta {
+  return {
+    platform: 'youtube',
+    data_origin: 'test',
+    demo: true,
+    period: '30d',
+    candidates_examined: 14,
+    candidate_limit: 500,
+    candidate_limit_reached: false,
+    excluded_gaming: 1,
+    signals_missing: 1,
+    collected_from: NOW,
+    collected_to: NOW,
+    classifier_version: 'ai-content-rules/1.1.0',
+    notes: [
+      "Counts describe the collected corpus examined for this answer, not the platform and not any country's market.",
+    ],
+    ...overrides,
+  }
+}
+
+export function aiVideo(
+  id: string,
+  title: string,
+  over: Partial<AiVideo> = {}
+): AiVideo {
+  return {
+    video: video({ id, title, url: `https://www.youtube.com/watch?v=${id}` }),
+    classification: {
+      status: 'LIKELY_AI',
+      confidence: 'medium',
+      category: 'AI_MUSIC_VIDEO',
+      reason: 'a generation tool is named and the content is labelled as AI',
+      category_reason: 'music (music video) with AI visuals (music video)',
+      evidence_sources: ['title'],
+      evidence: [
+        'generation tool named: kling (visual)',
+        'AI content label: aimusicvideo',
+      ],
+      classifier_version: 'ai-content-rules/1.1.0',
+      classified_at: NOW,
+    },
+    format: {
+      format_type: 'short_form',
+      format_confidence: 'medium',
+      reason: 'length 50 s (at most 180 s) and the creator tagged it #shorts',
+      duration_seconds: 50,
+    },
+    country: {
+      discovery_countries: ['IN'],
+      discovery_source: 'viraltrack_regional_collection',
+      creator_country: 'IN',
+      creator_country_source: 'creator_declared_channel_country',
+      creator_country_confidence: 'medium',
+      language_code: 'kn',
+      language_source: 'platform_metadata_or_data_source_text_detection',
+    },
+    music: {
+      vocal: 'VOCAL',
+      vocal_reason: 'vocal wording: "lyrical" in the title',
+      styles: ['ROMANTIC_EMOTIONAL'],
+      style_evidence: ['ROMANTIC_EMOTIONAL: "emotional" in the title'],
+      rules_version: 'ai-music-rules/1.0.0',
+    },
+    ...over,
+  }
+}
+
+export const ITEMS = [
+  aiVideo('aiKnMusic01', 'Amma Magana Haadu | AI music video'),
+  aiVideo('aiEnLofi004', 'Lo-fi beats to study', {
+    country: {
+      discovery_countries: [],
+      discovery_source: null,
+      creator_country: null,
+      creator_country_source: null,
+      creator_country_confidence: 'none',
+      language_code: null,
+      language_source: null,
+    },
+  }),
+]
+
+export const SUMMARY: AiSummary = {
+  meta: meta(),
+  matching: 7,
+  by_status: [
+    { key: 'LIKELY_AI', count: 5 },
+    { key: 'UNKNOWN', count: 4 },
+    { key: 'CONFIRMED_AI', count: 2 },
+    { key: 'NOT_AI', count: 1 },
+    { key: 'POSSIBLY_AI', count: 1 },
+  ],
+  by_category: [
+    { key: 'AI_MUSIC_VIDEO', count: 3 },
+    { key: 'AI_MUSIC_AUDIO', count: 1 },
+  ],
+  by_format: [
+    { key: 'short_form', count: 5 },
+    { key: 'long_form', count: 2 },
+  ],
+  by_confidence: [{ key: 'medium', count: 4 }],
+  by_creator_country: [
+    { key: 'IN', count: 3 },
+    { key: 'US', count: 2 },
+    { key: 'unknown', count: 1 },
+  ],
+  by_discovery_country: [
+    { key: 'IN', count: 3 },
+    { key: 'KR', count: 1 },
+  ],
+  by_language: [
+    { key: 'kn', count: 3 },
+    { key: 'en', count: 3 },
+  ],
+  by_vocal: [
+    { key: 'VOCAL', count: 3 },
+    { key: 'UNKNOWN', count: 1 },
+  ],
+  by_music_style: [
+    { key: 'ROMANTIC_EMOTIONAL', count: 3 },
+    { key: 'UNSPECIFIED', count: 1 },
+  ],
+  recent: [ITEMS[0]],
+}
+
+export const CONTENT = {
+  data: ITEMS,
+  meta: {
+    ...meta(),
+    sort: 'views' as const,
+    page: 1,
+    page_size: 24,
+    returned: 2,
+    total: 2,
+    has_more: false,
+  },
+}
+
+export const COUNTRIES: AiCountries = {
+  meta: meta(),
+  basis: 'creator',
+  country_source: 'creator_declared_channel_country',
+  total_items: 6,
+  data: [
+    {
+      country: 'IN',
+      items: 3,
+      by_status: [{ key: 'LIKELY_AI', count: 3 }],
+      by_music_style: [{ key: 'ROMANTIC_EMOTIONAL', count: 3 }],
+      newest_published_at: NOW,
+      by_category: [{ key: 'AI_MUSIC_VIDEO', count: 3 }],
+      by_format: [{ key: 'short_form', count: 3 }],
+      by_language: [{ key: 'kn', count: 3 }],
+      by_published_day: [{ key: '2026-11-20', count: 1 }],
+    },
+    {
+      country: 'US',
+      items: 2,
+      by_status: [{ key: 'CONFIRMED_AI', count: 2 }],
+      by_music_style: [{ key: 'UNSPECIFIED', count: 1 }],
+      newest_published_at: NOW,
+      by_category: [{ key: 'AI_MUSIC_AUDIO', count: 1 }],
+      by_format: [{ key: 'long_form', count: 2 }],
+      by_language: [{ key: 'en', count: 2 }],
+      by_published_day: [{ key: '2026-11-18', count: 2 }],
+    },
+  ],
+}
+
+export const OPPS: AiOpportunities = {
+  meta: meta(),
+  basis: 'creator',
+  min_items: 3,
+  data: [
+    {
+      key: 'AI_MUSIC_VIDEO|short_form|kn|IN|creator',
+      category: 'AI_MUSIC_VIDEO',
+      format_type: 'short_form',
+      language_code: 'kn',
+      country: 'IN',
+      country_basis: 'creator',
+      item_count: 3,
+      newest_published_at: NOW,
+      themes: [
+        { term: 'amma', items: 3 },
+        { term: 'emotional', items: 3 },
+      ],
+      summary:
+        '3 short-form (up to 3 min) AI music videos in Kannada from creators who list India as their country appear in the collected corpus; recurring themes: amma, emotional.',
+      evidence: [
+        {
+          id: 'aiKnMusic01',
+          url: 'https://www.youtube.com/watch?v=aiKnMusic01',
+          title: 'Amma Magana Haadu',
+          creator_name: 'Synthetic channel a1',
+          published_at: NOW,
+          views: ITEMS[0].video.metrics.views,
+          status: 'LIKELY_AI',
+          category: 'AI_MUSIC_VIDEO',
+        },
+      ],
+      assessment: {
+        method_version: 'opportunity-dimensions/1.0.0',
+        momentum: {
+          level: 'not_enough_data',
+          reason: 'Not enough data: no per-video history is available.',
+        },
+        freshness: {
+          level: 'fresh',
+          earliest_published_at: NOW,
+          newest_published_at: NOW,
+          reason: 'The earliest supporting item was published 2 days ago.',
+        },
+        competition: {
+          level: 'low',
+          group_items: 3,
+          distinct_creators: 3,
+          similar_items: 3,
+          reason: 'Counted in the collected corpus only.',
+        },
+        evidence_confidence: {
+          level: 'low',
+          supporting_items: 3,
+          strong_ai_evidence: 3,
+          distinct_creators: 3,
+          factors: ['3 supporting items (high needs 10+; fewer than 5 is low)'],
+        },
+        reproducibility: {
+          level: 'owner_assessment_required',
+          production_difficulty: 'moderate',
+          difficulty_basis:
+            'music or narration plus several consistent visual scenes',
+          tool_requirements: ['video editor for timing scenes to the song'],
+          reason: 'Depends on your own tools, skills and budget.',
+        },
+        note: 'Dimensions are reported separately and are not combined into a score.',
+      },
+      brief: {
+        opportunity_title:
+          'Original Kannada music video (short-form (up to 3 min)) on amma, emotional',
+        country: 'IN',
+        country_basis: 'creator',
+        language_code: 'kn',
+        category: 'AI_MUSIC_VIDEO',
+        format_type: 'short_form',
+        audience_hypothesis: 'A hypothesis to test, not audience data.',
+        theme: 'amma, emotional',
+        original_creative_angle: 'Tell a new story about amma, emotional.',
+        suggested_duration: 'about 50 s',
+        hook_concept: 'Show the emotional core in the first two seconds.',
+        story_outline: ['Opening image', 'Verse', 'Chorus'],
+        music_direction: 'An original composition in Kannada.',
+        visual_direction: 'A visual style you define; vertical 9:16.',
+        platform_recommendations: ['YouTube Shorts (vertical, up to 3 min)'],
+        production_difficulty: 'moderate',
+        tool_requirements: ['video editor for timing scenes to the song'],
+        rights_checklist: [
+          'Lyrics, melody, arrangement and script are newly written; nothing is taken from the supporting videos.',
+          'No cloned voice of a real singer or person without their written consent.',
+        ],
+        generated_by: 'template',
+        note: 'Written from fixed templates and the collected metadata; no language model was used.',
+      },
+    },
+  ],
+}
+
+export function api(
+  extra: Record<string, Response | (() => Response) | Error> = {}
+) {
+  return {
+    '/api/v1/capabilities': json(capabilities),
+    '/api/v1/health/ready': json(ready),
+    '/api/v1/ai/summary': json(SUMMARY),
+    '/api/v1/ai/content': json(CONTENT),
+    '/api/v1/ai/countries': json(COUNTRIES),
+    '/api/v1/ai/opportunities': json(OPPS),
+    ...extra,
+  }
+}
+
+export function params(calls: string[], path: string) {
+  const all = calls.filter((c) => c.startsWith(path))
+  return new URL(all[all.length - 1], 'http://x').searchParams
+}
+
+/** Every request to `path` made after the first `since` calls. */
+export function sent(calls: string[], path: string, since = 0) {
+  return calls
+    .slice(since)
+    .filter((c) => c.startsWith(path))
+    .map((c) => new URL(c, 'http://x').searchParams)
+}
+
+export async function seriousViolations(root: Element) {
+  const result = await axe.run(root, { resultTypes: ['violations'] })
+  return result.violations
+    .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+    .map((v) => `${v.id}: ${v.nodes.length}`)
+}
