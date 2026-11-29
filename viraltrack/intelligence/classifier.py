@@ -14,15 +14,23 @@ Rules, strongest first:
 - platform disclosure set                      -> CONFIRMED_AI, high
 - creator negation ("no AI used") + AI evidence -> UNKNOWN (contradictory), none
 - creator negation alone                        -> NOT_AI, medium
+- any AI evidence (statement, tool or label)
+  in a title worded as a tutorial, review, test
+  or tool round-up (the video may be ABOUT AI
+  tools, not made with them)                    -> POSSIBLY_AI, low
 - creator statement + (tool or label)           -> CONFIRMED_AI, high
 - creator statement alone                       -> LIKELY_AI, high
-- tools or labels in a tutorial, review or news
-  context (the video may be ABOUT AI tools)     -> POSSIBLY_AI, low
+- tools or labels with weaker about-AI wording
+  ("vs", "news", "top 10", "explained", "guide") -> POSSIBLY_AI, low
 - tool + label, or two different labels         -> LIKELY_AI, medium
 - tool alone                                    -> LIKELY_AI, medium
 - one label alone                               -> POSSIBLY_AI, low
 - only the word "AI"                            -> UNKNOWN: never enough on its own
 - nothing                                       -> UNKNOWN
+
+Since 1.1.0 strong about-AI wording outranks a creator statement, because a tutorial says "made with AI"
+about its own examples. That wording also covers "A.I.", free plans, plugins, tests and tool round-ups, and
+"how to make" in Hindi, Telugu, Tamil, Kannada, Malayalam, Japanese and Korean.
 
 The platform flag being off is not evidence of human-made content (it is off by default) and is recorded as
 such. Video descriptions are not used: the data source does not expose them through its read API.
@@ -43,7 +51,7 @@ from viraltrack.intelligence.taxonomy import (
     FormatType,
 )
 
-CLASSIFIER_VERSION = "ai-content-rules/1.0.0"
+CLASSIFIER_VERSION = "ai-content-rules/1.1.0"
 SHORT_FORM_MAX_SECONDS = 180
 GAMING_CATEGORY = "Gaming"
 GAMING_EXCLUSION = "Gaming content is excluded from AI Content Intelligence (owner decision)."
@@ -117,10 +125,26 @@ _NEGATION = re.compile(
 )
 _NEGATION_LABELS = frozenset({"noai", "notai", "nonai", "humanmade", "noaiused", "notaigenerated"})
 
-_ABOUT_AI = re.compile(
-    r"\bhow to\b|\btutorials?\b|\breviews?\b|\bexplained\b|\bnews\b|\bprompts?\b|\bvs\.?(?!\w)"
-    r"|\bcomparison\b|\bguide\b|\bstep[\s-]by[\s-]step\b|\bcourse\b|\bmake money\b|\bearn\b"
-    r"|\btop\s+\d+\b|\bbest\s+ai\b|\bfree\s+ai\b",
+# Wording of a video about AI tools. Strong wording (a tutorial, review, test or tool round-up) outranks
+# even a creator statement, since tutorials say "made with AI" about their examples. Weak wording ("vs",
+# "news", "top 10") is common in stories and music too, so it only outranks tools and labels, as in 1.0.0.
+_ABOUT_AI_WEAK = re.compile(
+    r"\bnews\b|\bprompts?\b|\bvs\.?(?!\w)|\bcomparison\b|\bmake money\b|\bearn\b|\btop\s+\d+\b"
+    r"|\bexplained\b|\bguide\b|\bcourse\b",  # AI-made explainers and guides exist too
+    _F,
+)
+_TUTORIAL = re.compile(
+    r"\bhow to\b|\btutorials?\b|\breviews?\b|\bstep[\s-]by[\s-]step\b"
+    rf"|\b(?:best|free)\s+{_AI}(?![\w-])"
+    # 1.1.0: tool round-ups, tests of free plans, plugins
+    rf"|\b\d+\s+(?:free\s+|best\s+|new\s+)?{_AI}\s+tools?\b|\b{_AI}\s+tools\b"
+    r"|\bfree\s+(?:plans?|method|plugin|trick|tier|version)\b|\bplugins?\b"
+    r"|\btested\b|\btesting\b|\b(?:plan|tool|free)\s+test\b"
+    # 1.1.0: "how to make" in Hindi (romanised and Devanagari), Telugu, Tamil, Kannada, Malayalam, Japanese
+    # and Korean. Only compound phrases: the bare word for "how" also appears in song titles.
+    r"|\bkaise\s+bana(?:ye|yen|en|te|ein)\b|कैसे\s*बना|ఎలా\s*(?:చేయాలి|చేయడం|తయారు)"
+    r"|எப்படி\s*(?:செய்வது|உருவாக்குவது|உருவாக்க)|ಹೇಗೆ\s*ಮಾಡುವುದು|എങ്ങനെ\s*(?:ഉണ്ടാക്കാം|ചെയ്യാം)"
+    r"|使い方|作り方|レビュー|比較|사용법|만드는\s*법|리뷰",
     _F,
 )
 _BARE_AI = re.compile(rf"(?<![\w-]){_AI}(?![\w-])", _F)
@@ -343,7 +367,8 @@ def classify(
     if negation:
         note("title" if negation in title_text else "creator_tags", f'creator negation: "{negation}"')
 
-    about = _first(_ABOUT_AI, title_text)
+    tutorial = _first(_TUTORIAL, title_text)
+    about = tutorial or _first(_ABOUT_AI_WEAK, title_text)
     bare = _first(_BARE_AI, f"{title_text} | {tag_text}")
     positive = bool(statement or tools or content_terms)
 
@@ -358,6 +383,9 @@ def classify(
     elif negation:
         status, confidence = AIStatus.NOT_AI, Confidence.MEDIUM
         reason = f'the creator states that no AI was used ("{negation}")'
+    elif tutorial and positive:
+        status, confidence = AIStatus.POSSIBLY_AI, Confidence.LOW
+        reason = f'AI evidence appears, but the wording ("{tutorial}") suggests a video about AI tools'
     elif statement and (tools or content_terms):
         status, confidence = AIStatus.CONFIRMED_AI, Confidence.HIGH
         reason = "the creator states the content is AI-generated and names the tool or AI content type"

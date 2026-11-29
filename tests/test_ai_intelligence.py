@@ -128,6 +128,40 @@ def test_a_tutorial_about_ai_tools_is_only_possibly_ai():
     assert r.status is AIStatus.POSSIBLY_AI and "about AI tools" in r.reason
 
 
+@pytest.mark.parametrize(
+    "title, tags",
+    [
+        # real false positives under ai-content-rules/1.0.0 (local corpus, 2026-11-29)
+        ("10 Free A.I. Tools You Probably Never Tried (Tested on Free Plans)", ("suno ai",)),
+        ("Suno Free Plan Test: 2 A.I. Songs and the Catch Nobody Mentions", ("suno", "ai music", "ai song")),
+        ("I Made Documentary Videos Using ONLY Claude AI (FREE Plugin)", ("ai video", "ai animation")),
+        ("🔥 2D Documentary Vidoe Kaise Banaye | ai se video kaise banaye", ("ai video", "ai cartoon")),
+        ("🔥 Sheru Bhai AI Video ఎలా చేయాలి? | Create Viral Animal Man AI Videos", ("ai video", "ai story")),
+        # a creator statement in a tutorial describes its examples, not the video
+        ("How to Make Animated Cartoon Videos with AI (Full Guide)", ("ai animated", "ai cartoon")),
+    ],
+)
+def test_tutorials_tests_and_tool_round_ups_are_only_possibly_ai(title, tags):
+    r = c(title, signals=ContentSignals(found=True, tags=tags))
+    assert (r.status, r.confidence) == (AIStatus.POSSIBLY_AI, Confidence.LOW)
+    assert "about AI tools" in r.reason
+
+
+def test_weak_about_wording_does_not_outrank_a_creator_statement():
+    # "vs" is common in story titles: a statement still decides
+    r = c("SHERU BHAI PART 2 | Tiger vs Lion | AI Animated Story #Shorts")
+    assert r.status is AIStatus.CONFIRMED_AI
+    # an AI-made explainer is not a video about AI tools
+    assert c("Why do cats purr? Science explained | AI generated animation").status is AIStatus.LIKELY_AI
+    # without a statement, "vs" with labels stays POSSIBLY_AI as in 1.0.0
+    assert c("Tiger vs Lion #aivideo #aianimation").status is AIStatus.POSSIBLY_AI
+
+
+def test_the_platform_disclosure_outranks_tutorial_wording():
+    r = c("How to make an AI song", signals=ContentSignals(found=True, synthetic_disclosure=True))
+    assert r.status is AIStatus.CONFIRMED_AI
+
+
 def test_a_creator_negation_is_not_ai_and_contradictions_stay_unknown():
     neg = c("Real singer, no AI used - acoustic")
     assert (neg.status, neg.category) == (AIStatus.NOT_AI, ContentCategory.NORMAL_NON_AI)

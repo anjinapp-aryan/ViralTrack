@@ -95,9 +95,10 @@ count only in an unambiguous form: a hashtag or tag, "<tool> AI", a version ("Ve
 | Platform disclosure set | CONFIRMED_AI, high |
 | A creator denial ("no AI used") together with AI evidence | UNKNOWN (contradictory) |
 | A creator denial alone | NOT_AI, medium |
+| Any AI evidence, including a creator statement, in a title worded as a tutorial, review, test or tool round-up | POSSIBLY_AI, low |
 | A creator statement plus a tool or label | CONFIRMED_AI, high |
 | A creator statement alone | LIKELY_AI, high |
-| Tools or labels in a tutorial, review or news context | POSSIBLY_AI, low |
+| Tools or labels with weaker about-AI wording ("vs", "news", "top 10", "explained", "guide") | POSSIBLY_AI, low |
 | A tool plus a label, or two different labels | LIKELY_AI, medium |
 | A tool alone | LIKELY_AI, medium |
 | One label | POSSIBLY_AI, low |
@@ -107,7 +108,27 @@ count only in an unambiguous form: a hashtag or tag, "<tool> AI", a version ("Ve
 - **The platform flag being off is not evidence of human-made content**, because it is off by default. It is
   recorded as such.
 - **Every result carries:** status, confidence, reason, category reason, evidence sources, evidence,
-  `classifier_version` (`ai-content-rules/1.0.0`) and `classified_at`.
+  `classifier_version` (`ai-content-rules/1.1.0`) and `classified_at`.
+
+**Change in 1.1.0 (2026-11-29).** Under 1.0.0, videos about AI tools were rated LIKELY_AI or CONFIRMED_AI
+when the tool was named only in the tags, or when a tutorial's tags said "AI animated" about its examples.
+Examples: "10 Free A.I. Tools…", "Suno Free Plan Test…", "How to Make Animated Cartoon Videos with AI (Full
+Guide)". In 1.1.0:
+
+- **Strong tutorial wording now outranks a creator statement.** Strong wording is: how to, tutorial, review,
+  step by step, free/best AI, "N AI tools", free plan/method/plugin, plugin, tested/testing. It also covers
+  compound "how to make" phrases in Hindi (romanised and Devanagari), Telugu, Tamil, Kannada, Malayalam,
+  Japanese and Korean.
+- **Weak wording keeps its 1.0.0 behaviour.** Weak wording ("vs", "news", "top 10", "explained", "guide",
+  "course") is common in AI-made stories and explainers. It outranks tools and labels only, so "Tiger vs Lion |
+  AI Animated Story" stays CONFIRMED_AI.
+- **Real-corpus effect.** On the local 30-day corpus (493 items, re-classified offline), 9 rows changed and
+  nothing else moved:
+  - 7 went from LIKELY_AI to POSSIBLY_AI;
+  - 2 went from CONFIRMED_AI to POSSIBLY_AI.
+- **Not fixed.** A review whose title has none of these words still counts the tool named in its tags, for
+  example a Japanese review titled with 神コスパ. "I Made 2 Songs With Suno for FREE" stays LIKELY_AI, because
+  it does contain AI songs.
 - **AI confidence and views never mix.** Neither influences the other.
 
 **Content category.** It is assigned only for CONFIRMED, LIKELY and POSSIBLY:

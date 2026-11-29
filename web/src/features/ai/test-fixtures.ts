@@ -25,7 +25,7 @@ export function meta(overrides: Partial<CorpusMeta> = {}): CorpusMeta {
     signals_missing: 1,
     collected_from: NOW,
     collected_to: NOW,
-    classifier_version: 'ai-content-rules/1.0.0',
+    classifier_version: 'ai-content-rules/1.1.0',
     notes: [
       "Counts describe the collected corpus examined for this answer, not the platform and not any country's market.",
     ],
@@ -51,7 +51,7 @@ export function aiVideo(
         'generation tool named: kling (visual)',
         'AI content label: aimusicvideo',
       ],
-      classifier_version: 'ai-content-rules/1.0.0',
+      classifier_version: 'ai-content-rules/1.1.0',
       classified_at: NOW,
     },
     format: {
