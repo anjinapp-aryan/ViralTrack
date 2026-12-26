@@ -708,7 +708,7 @@ def test_opportunity_api_carries_the_assessment_and_brief_production_fields():
     assert o["brief"]["tool_requirements"]
 
 
-# ---- J. AI music subcategories (ai-music-rules/1.0.0) -----------------------------------------------------
+# ---- J. AI music subcategories (ai-music-rules/1.1.0) -----------------------------------------------------
 
 from viraltrack.intelligence import music  # noqa: E402
 
@@ -724,6 +724,18 @@ MV, MA = ContentCategory.AI_MUSIC_VIDEO, ContentCategory.AI_MUSIC_AUDIO
         ("AI flute music for meditation", (), music.Vocal.INSTRUMENTAL),
         ("AI song", (), music.Vocal.UNKNOWN),  # "song" alone is not evidence of vocals
         ("Lyrics + instrumental version | AI song", (), music.Vocal.UNKNOWN),  # contradictory
+        # 1.1.0: an instrument name does not make a song instrumental, in any script
+        ("Romantic guitar love song | AI music", (), music.Vocal.UNKNOWN),
+        ("ಪ್ರೀತಿಯ ಹಾಡು | AI music", ("guitar",), music.Vocal.UNKNOWN),
+        ("Guitar love song with lyrics | AI music", (), music.Vocal.VOCAL),
+        ("Guitar love song (instrumental) | AI music", (), music.Vocal.INSTRUMENTAL),
+        ("Evening raga | AI music", ("sitar",), music.Vocal.INSTRUMENTAL),
+        # words that only contain a song word, and a negated one
+        ("Relaxing piano संगीत | AI", (), music.Vocal.INSTRUMENTAL),
+        ("Guitar বাগান | AI", (), music.Vocal.INSTRUMENTAL),
+        ("Piano, no singing | AI music", (), music.Vocal.INSTRUMENTAL),
+        ("Guitar প্রেমের গান | AI", (), music.Vocal.UNKNOWN),
+        ("Guitar प्रेमगीत | AI", (), music.Vocal.UNKNOWN),
     ],
 )
 def test_vocal_presence_needs_explicit_wording(title, tags, vocal):
@@ -753,6 +765,32 @@ def test_music_styles_need_an_explicit_term_and_record_it(title, tags, styles):
     assert set(p.styles) == styles
     assert len(p.style_evidence) == len(styles)
     assert all(e.split(":")[0] in {s.value for s in styles} for e in p.style_evidence)
+
+
+@pytest.mark.parametrize(
+    "category, title, tags, cinematic",
+    [
+        # 1.1.0: on a music video, "cinematic" alone describes the picture, not the music
+        (MV, "Cinematic AI music video", (), False),
+        (MV, "AI cinematic music video 4K", (), False),
+        (MV, "AI music video", ("cinematic", "ai cinematic"), False),
+        (MV, "Trailer music video | AI", (), False),
+        (MV, "Epic music video | AI", (), False),
+        (MV, "Cinematic-music for a night drive | AI music video", (), True),
+        (MV, "Cinematic background music | AI music video", (), True),
+        (MV, "Night drive | AI music video", ("film score",), True),
+        (MA, "Cinematic AI music", (), True),
+    ],
+)
+def test_cinematic_style_is_about_the_music_not_the_picture(category, title, tags, cinematic):
+    p = music.profile(category, title, tags)
+    assert (music.MusicStyle.CINEMATIC in p.styles) is cinematic
+    assert bool(p.style_evidence) is cinematic
+
+
+def test_an_unused_instrument_name_is_explained():
+    p = music.profile(MA, "Romantic guitar love song | AI music", ())
+    assert "guitar" in p.vocal_reason and "may be sung" in p.vocal_reason
 
 
 def test_music_profile_applies_to_ai_music_only():
@@ -817,6 +855,33 @@ def test_country_rows_state_their_source_and_never_mix_bases():
     row = {r["country"]: r for r in creator["data"]}["IN"]
     assert row["newest_published_at"]
     assert {c["key"] for c in row["by_status"]} <= {"CONFIRMED_AI", "LIKELY_AI"}
+
+
+@pytest.mark.parametrize("basis", ["creator", "discovery"])
+def test_worldwide_counts_every_matching_item_once_over_one_denominator(basis):
+    tc, _ = client()
+    body = tc.get(f"/api/v1/ai/countries?period=30d&basis={basis}").json()
+    world = body["worldwide"]
+    assert world["items"] == body["total_items"] == 7
+    for k in ("by_status", "by_confidence", "by_category", "by_format", "by_language", "by_published_day"):
+        assert sum(c["count"] for c in world[k]) == 7, k
+    # matching items only: the statuses left out by the default filter are not counted
+    assert {c["key"] for c in world["by_status"]} <= {"CONFIRMED_AI", "LIKELY_AI"}
+    # limiting the rows does not change the worldwide group
+    limited = tc.get(f"/api/v1/ai/countries?period=30d&basis={basis}&country=IN").json()
+    assert [r["country"] for r in limited["data"]] == ["IN"] and limited["worldwide"] == world
+
+
+def test_country_language_and_format_filters_combine_the_same_way_in_every_view():
+    tc, _ = client()
+    shared = "period=30d&language=kn&format=short_form&category=AI_MUSIC_VIDEO"
+    rows = tc.get(f"/api/v1/ai/countries?{shared}&country=IN").json()["data"]
+    content = tc.get(f"/api/v1/ai/content?{shared}&creator_country=IN").json()
+    summary = tc.get(f"/api/v1/ai/summary?{shared}&creator_country=IN").json()
+    assert rows[0]["items"] == content["meta"]["total"] == summary["matching"] == 3
+    # an unmatched combination has no row; it is not reported as a zero row
+    none = tc.get("/api/v1/ai/countries?period=30d&language=ko&country=IN").json()
+    assert none["data"] == []
 
 
 def test_unknown_creator_country_stays_unknown_even_when_the_language_points_somewhere():

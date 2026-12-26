@@ -1,4 +1,4 @@
-# AI music subcategories: rules `ai-music-rules/1.0.0`
+# AI music subcategories: rules `ai-music-rules/1.1.0`
 
 **Code:** `viraltrack/intelligence/music.py`. Tests: section J of `tests/test_ai_intelligence.py`.
 
@@ -39,7 +39,7 @@ They do not use:
 | Value | Inclusion criterion |
 |---|---|
 | VOCAL | Explicit vocal wording: lyrics, lyrical, vocals, singer, sung by, duet, rap, qawwali, ghazal, lullaby, a cappella. |
-| INSTRUMENTAL | "instrumental", "no vocals" or "without vocals", or a named solo instrument: piano, flute, violin, cello, guitar, sitar, veena, santoor, tabla, shehnai, bansuri. |
+| INSTRUMENTAL | "instrumental", "no vocals" or "without vocals". Or a named instrument (piano, flute, violin, cello, guitar, sitar, veena, santoor, tabla, shehnai, bansuri), but only when the title does not call the item a song. |
 | UNKNOWN | No such wording, or both kinds of wording at once. A contradiction is never resolved by guessing. |
 
 "Song" alone is **not** evidence of vocals, because creators call instrumentals songs too.
@@ -50,7 +50,7 @@ They do not use:
 |---|---|
 | DEVOTIONAL | devotional, bhajan, bhakti, aarti, mantra, kirtan, stotram, chalisa, shloka, worship, gospel, hymn, praise song, sufi, naat, qawwali. Native-script terms: भजन, भक्ति, ಭಕ್ತಿ, ಭಜನೆ, பக்தி, భక్తి, ഭക്തി. |
 | ROMANTIC_EMOTIONAL | romantic, romance, love song, sad song, sad music, heartbreak, heart touching, breakup song, emotional. Transliterated terms: ishq, pyaar, prema, preethi, mohabbat, kadhal. Native-script terms: 사랑, प्यार, ಪ್ರೀತಿ, காதல், ప్రేమ. |
-| CINEMATIC | cinematic, epic music, epic orchestral, orchestral, trailer music, film score, movie score, OST. |
+| CINEMATIC | cinematic, epic music, epic orchestral, orchestral, trailer music, film score, movie score, OST. On an AI_MUSIC_VIDEO, "cinematic" alone does not count: it must describe the music ("cinematic music", "cinematic score", "cinematic soundtrack"). |
 | BACKGROUND_AMBIENT | lo-fi, background music, BGM, ambient, relaxing music, sleep music, study music, meditation music, chill beats, chillhop, no copyright music, royalty free music, calm music. |
 
 - **No style term:** `styles` is empty. Counts and filters call this `UNSPECIFIED`, and the UI shows "Style not
@@ -58,6 +58,32 @@ They do not use:
 - **Several terms:** each matching style is listed. A summary counts the item once in each style.
 - **Evidence:** every assignment records the matched term and where it was found (`style_evidence`,
   `vocal_reason`).
+
+## Change in 1.1.0 (2026-12-26)
+
+Both changes remove a claim the wording did not support. Neither adds a new style.
+
+- **An instrument name no longer makes a song instrumental.** "Romantic guitar love song" was INSTRUMENTAL. It
+  is now UNKNOWN, and the reason says the title calls it a song, which may be sung. "Instrumental" and "no
+  vocals" still decide on their own.
+- **"Cinematic" on a music video no longer describes the music.** The AI classifier reads "cinematic" as visual
+  evidence, so the same word both made an item a music video and gave its music the CINEMATIC style.
+
+**Known limit.** An instrument name in the title of a sung song that never says "song" still reads as
+INSTRUMENTAL, for example "Piano Man cover".
+
+## How the requested subcategories map to the two dimensions
+
+| Requested | How to select it |
+|---|---|
+| AI vocal songs | vocal = VOCAL |
+| AI instrumental music | vocal = INSTRUMENTAL |
+| AI devotional music | style = DEVOTIONAL |
+| AI romantic or emotional music | style = ROMANTIC_EMOTIONAL |
+| AI cinematic music | style = CINEMATIC |
+| AI background music | style = BACKGROUND_AMBIENT |
+| AI music videos | category = AI_MUSIC_VIDEO |
+| AI audio-only content | category = AI_MUSIC_AUDIO: audio is the product. The metadata cannot prove that a file has no picture. |
 
 ## Confidence
 

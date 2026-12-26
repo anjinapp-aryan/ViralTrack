@@ -65,6 +65,10 @@ export const COUNTRY_SOURCE_LABEL: Record<string, string> = {
     'Discovery market: the country ViralTrack collected in. Not the creator’s country and not the audience.',
 }
 
+/** Said next to the country dimensions, so the missing one is never mistaken for either of them. */
+export const AUDIENCE_UNAVAILABLE =
+  'Audience country is unavailable: no approved source reports where viewers are.'
+
 /** Opportunity assessment levels (docs/ai-intelligence/OPPORTUNITY_ASSESSMENT.md). */
 export const LEVEL_TEXT: Record<string, string> = {
   not_enough_data: 'Not enough data',

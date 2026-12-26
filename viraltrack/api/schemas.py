@@ -335,16 +335,25 @@ class AISummary(_Strict):
     recent: list[AIVideo] = Field(description="the most recently published matching items")
 
 
-class CountryRow(_Strict):
-    country: str = Field(description="ISO 3166-1 alpha-2 code, or 'unknown'")
+class CorpusBreakdown(_Strict):
+    """Counts of one group of matching items. Every list counts the same `items`, never the whole corpus."""
+
     items: int
     by_status: list[Count]
+    by_confidence: list[Count]
     by_category: list[Count]
     by_format: list[Count]
     by_language: list[Count]
-    by_music_style: list[Count]
-    by_published_day: list[Count]
+    by_vocal: list[Count] = Field(description="AI music items only, by vocal presence")
+    by_music_style: list[Count] = Field(
+        description="AI music items only; an item with several styles counts once in each"
+    )
+    by_published_day: list[Count] = Field(description="ISO day, or 'unknown' when not reported")
     newest_published_at: datetime | None
+
+
+class CountryRow(CorpusBreakdown):
+    country: str = Field(description="ISO 3166-1 alpha-2 code, or 'unknown'")
 
 
 class AICountries(_Strict):
@@ -356,6 +365,9 @@ class AICountries(_Strict):
     )
     total_items: int = Field(
         description="matching items; with discovery markets one item may be in several rows"
+    )
+    worldwide: CorpusBreakdown = Field(
+        description="every matching item counted once, whatever its country and whatever `country` limits"
     )
     data: list[CountryRow]
 

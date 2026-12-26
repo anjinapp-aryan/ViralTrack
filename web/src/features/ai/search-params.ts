@@ -85,7 +85,19 @@ type Common = {
   platform: 'youtube'
 }
 
-/** `scope`: the categories a focused page is limited to; the user's choice narrows it further. */
+/** Vocal and style select AI music items only, so a page without a music category cannot apply them. */
+export function musicFiltersApply(scope?: readonly Category[]): boolean {
+  return (
+    !scope ||
+    scope.includes('AI_MUSIC_VIDEO') ||
+    scope.includes('AI_MUSIC_AUDIO')
+  )
+}
+
+/**
+ * `scope`: the categories a focused page is limited to; the user's choice narrows it further. A choice the
+ * page cannot apply stays in the URL for the other pages but is not sent, so it never yields a false zero.
+ */
 function common(s: AiSearch, scope?: readonly Category[]): Common {
   const p: Common = { period: s.period ?? DEFAULT_PERIOD, platform: 'youtube' }
   if (s.status?.length) p.status = s.status
@@ -96,8 +108,10 @@ function common(s: AiSearch, scope?: readonly Category[]): Common {
   else if (scope) p.category = [...scope]
   if (s.format) p.format = FORMAT_PARAM[s.format]
   if (s.language?.length) p.language = s.language
-  if (s.vocal?.length) p.vocal = s.vocal
-  if (s.style?.length) p.music_style = s.style
+  if (musicFiltersApply(scope)) {
+    if (s.vocal?.length) p.vocal = s.vocal
+    if (s.style?.length) p.music_style = s.style
+  }
   return p
 }
 
@@ -145,16 +159,21 @@ export function opportunitiesParams(s: AiSearch): AiOpportunitiesParams {
   return { ...withCountry(common(s), s), basis: s.basis ?? 'creator' }
 }
 
-export function activeFilters(s: AiSearch): number {
+/** The filters the page applies; a choice kept only for other pages is not counted. */
+export function activeFilters(
+  s: AiSearch,
+  scope?: readonly Category[]
+): number {
+  const music = musicFiltersApply(scope)
   return [
     s.period && s.period !== DEFAULT_PERIOD,
     s.status?.length,
-    s.category?.length,
+    s.category?.some((c) => !scope || scope.includes(c)),
     s.format,
     s.country?.length,
     s.language?.length,
-    s.vocal?.length,
-    s.style?.length,
+    music && s.vocal?.length,
+    music && s.style?.length,
   ].filter(Boolean).length
 }
 

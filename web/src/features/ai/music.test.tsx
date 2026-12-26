@@ -145,6 +145,50 @@ describe('AI Music Intelligence breakdown', () => {
   })
 })
 
+describe('Music filters on the AI video page', () => {
+  it('keeps them for the other pages but neither sends them nor shows a false zero', async () => {
+    const { screen, router, calls } = await renderApp(
+      '/ai/video?style=%5B%22DEVOTIONAL%22%5D&vocal=%5B%22VOCAL%22%5D&category=%5B%22AI_MUSIC_VIDEO%22%5D',
+      api()
+    )
+    await expect
+      .element(
+        screen.getByRole('button', {
+          name: 'Remove filter Music style: Devotional (not applied on this page)',
+        })
+      )
+      .toBeInTheDocument()
+    for (const name of ['Vocals: Vocal', 'AI music video'])
+      await expect
+        .element(
+          screen.getByRole('button', {
+            name: `Remove filter ${name} (not applied on this page)`,
+          })
+        )
+        .toBeInTheDocument()
+    await expect
+      .element(screen.getByTestId('active-filter-count'))
+      .toHaveTextContent(/No filters/)
+    await expect
+      .element(screen.getByRole('button', { name: 'Reset filters' }))
+      .toBeInTheDocument()
+    await expect
+      .poll(() => sent(calls, '/api/v1/ai/content').length)
+      .toBeGreaterThan(0)
+    for (const q of sent(calls, '/api/v1/ai/content')) {
+      expect(q.has('music_style') || q.has('vocal')).toBe(false)
+      expect(q.getAll('category')).toEqual([
+        'AI_VIDEO_WITH_MUSIC',
+        'AI_NORMAL_VIDEO',
+      ])
+    }
+    expect(router.state.location.search).toMatchObject({
+      style: ['DEVOTIONAL'],
+      vocal: ['VOCAL'],
+    })
+  })
+})
+
 describe('AI music profile on a card', () => {
   it('shows vocal and style badges and the evidence behind them', async () => {
     const { screen } = await renderApp('/ai/music', api())

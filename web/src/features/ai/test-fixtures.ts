@@ -74,7 +74,7 @@ export function aiVideo(
       vocal_reason: 'vocal wording: "lyrical" in the title',
       styles: ['ROMANTIC_EMOTIONAL'],
       style_evidence: ['ROMANTIC_EMOTIONAL: "emotional" in the title'],
-      rules_version: 'ai-music-rules/1.0.0',
+      rules_version: 'ai-music-rules/1.1.0',
     },
     ...over,
   }
@@ -156,11 +156,49 @@ export const COUNTRIES: AiCountries = {
   basis: 'creator',
   country_source: 'creator_declared_channel_country',
   total_items: 6,
+  worldwide: {
+    items: 6,
+    by_status: [
+      { key: 'LIKELY_AI', count: 4 },
+      { key: 'CONFIRMED_AI', count: 2 },
+    ],
+    by_confidence: [
+      { key: 'medium', count: 4 },
+      { key: 'high', count: 2 },
+    ],
+    by_category: [
+      { key: 'AI_MUSIC_VIDEO', count: 4 },
+      { key: 'AI_MUSIC_AUDIO', count: 2 },
+    ],
+    by_format: [
+      { key: 'short_form', count: 4 },
+      { key: 'long_form', count: 2 },
+    ],
+    by_language: [
+      { key: 'kn', count: 4 },
+      { key: 'en', count: 2 },
+    ],
+    by_vocal: [
+      { key: 'VOCAL', count: 4 },
+      { key: 'UNKNOWN', count: 2 },
+    ],
+    by_music_style: [
+      { key: 'ROMANTIC_EMOTIONAL', count: 4 },
+      { key: 'UNSPECIFIED', count: 2 },
+    ],
+    by_published_day: [
+      { key: '2026-11-18', count: 2 },
+      { key: '2026-11-20', count: 4 },
+    ],
+    newest_published_at: NOW,
+  },
   data: [
     {
       country: 'IN',
       items: 3,
       by_status: [{ key: 'LIKELY_AI', count: 3 }],
+      by_confidence: [{ key: 'medium', count: 3 }],
+      by_vocal: [{ key: 'VOCAL', count: 3 }],
       by_music_style: [{ key: 'ROMANTIC_EMOTIONAL', count: 3 }],
       newest_published_at: NOW,
       by_category: [{ key: 'AI_MUSIC_VIDEO', count: 3 }],
@@ -172,6 +210,8 @@ export const COUNTRIES: AiCountries = {
       country: 'US',
       items: 2,
       by_status: [{ key: 'CONFIRMED_AI', count: 2 }],
+      by_confidence: [{ key: 'high', count: 2 }],
+      by_vocal: [{ key: 'UNKNOWN', count: 1 }],
       by_music_style: [{ key: 'UNSPECIFIED', count: 1 }],
       newest_published_at: NOW,
       by_category: [{ key: 'AI_MUSIC_AUDIO', count: 1 }],

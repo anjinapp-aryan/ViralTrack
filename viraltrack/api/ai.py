@@ -325,26 +325,11 @@ def install(
         )
         key = corpus.by_creator_country if basis == "creator" else corpus.by_discovery_country
         rows = []
-        for value, n in counts(matching, key, raw=True):
+        for value, _ in counts(matching, key, raw=True):
             if country and value not in country:
                 continue
             members = [i for i in matching if value in key(i)]
-            dated = [m.content.published_at for m in members if m.content.published_at]
-            rows.append(
-                schemas.CountryRow(
-                    country=value,
-                    items=n,
-                    by_status=counts(members, corpus.by_status),
-                    by_category=counts(members, corpus.by_category),
-                    by_format=counts(members, corpus.by_format),
-                    by_language=counts(members, corpus.by_language),
-                    by_music_style=counts(members, corpus.by_music_style),
-                    by_published_day=sorted(
-                        counts(members, corpus.by_published_day), key=lambda x: x.key
-                    ),
-                    newest_published_at=max(dated) if dated else None,
-                )
-            )
+            rows.append(schemas.CountryRow(country=value, **breakdown(members)))
         return schemas.AICountries(
             meta=schemas.CorpusMeta(**c.meta),
             basis=basis,
@@ -352,6 +337,7 @@ def install(
                 "creator_declared_channel_country" if basis == "creator" else "viraltrack_regional_collection"
             ),
             total_items=len(matching),
+            worldwide=schemas.CorpusBreakdown(**breakdown(matching)),
             data=rows,
         )
 
@@ -402,6 +388,23 @@ def _check_codes(countries, more_countries, languages) -> None:
 def counts(items, key, raw: bool = False):
     pairs = corpus.count_by(items, key)
     return pairs if raw else [schemas.Count(key=k, count=n) for k, n in pairs]
+
+
+def breakdown(members: list[ClassifiedItem]) -> dict:
+    """The fields of schemas.CorpusBreakdown, all counted over the same members."""
+    dated = [m.content.published_at for m in members if m.content.published_at]
+    return dict(
+        items=len(members),
+        by_status=counts(members, corpus.by_status),
+        by_confidence=counts(members, corpus.by_confidence),
+        by_category=counts(members, corpus.by_category),
+        by_format=counts(members, corpus.by_format),
+        by_language=counts(members, corpus.by_language),
+        by_vocal=counts(members, corpus.by_vocal),
+        by_music_style=counts(members, corpus.by_music_style),
+        by_published_day=sorted(counts(members, corpus.by_published_day), key=lambda x: x.key),
+        newest_published_at=max(dated) if dated else None,
+    )
 
 
 def ai_video(i: ClassifiedItem) -> schemas.AIVideo:

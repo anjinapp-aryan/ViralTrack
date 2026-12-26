@@ -117,6 +117,10 @@
             "description": "matching items; with discovery markets one item may be in several rows",
             "title": "Total Items",
             "type": "integer"
+          },
+          "worldwide": {
+            "$ref": "#/components/schemas/CorpusBreakdown",
+            "description": "every matching item counted once, whatever its country and whatever `country` limits"
           }
         },
         "required": [
@@ -124,6 +128,7 @@
           "basis",
           "country_source",
           "total_items",
+          "worldwide",
           "data"
         ],
         "title": "AICountries",
@@ -654,6 +659,101 @@
         "title": "CompetitionOut",
         "type": "object"
       },
+      "CorpusBreakdown": {
+        "additionalProperties": false,
+        "description": "Counts of one group of matching items. Every list counts the same `items`, never the whole corpus.",
+        "properties": {
+          "by_category": {
+            "items": {
+              "$ref": "#/components/schemas/Count"
+            },
+            "title": "By Category",
+            "type": "array"
+          },
+          "by_confidence": {
+            "items": {
+              "$ref": "#/components/schemas/Count"
+            },
+            "title": "By Confidence",
+            "type": "array"
+          },
+          "by_format": {
+            "items": {
+              "$ref": "#/components/schemas/Count"
+            },
+            "title": "By Format",
+            "type": "array"
+          },
+          "by_language": {
+            "items": {
+              "$ref": "#/components/schemas/Count"
+            },
+            "title": "By Language",
+            "type": "array"
+          },
+          "by_music_style": {
+            "description": "AI music items only; an item with several styles counts once in each",
+            "items": {
+              "$ref": "#/components/schemas/Count"
+            },
+            "title": "By Music Style",
+            "type": "array"
+          },
+          "by_published_day": {
+            "description": "ISO day, or 'unknown' when not reported",
+            "items": {
+              "$ref": "#/components/schemas/Count"
+            },
+            "title": "By Published Day",
+            "type": "array"
+          },
+          "by_status": {
+            "items": {
+              "$ref": "#/components/schemas/Count"
+            },
+            "title": "By Status",
+            "type": "array"
+          },
+          "by_vocal": {
+            "description": "AI music items only, by vocal presence",
+            "items": {
+              "$ref": "#/components/schemas/Count"
+            },
+            "title": "By Vocal",
+            "type": "array"
+          },
+          "items": {
+            "title": "Items",
+            "type": "integer"
+          },
+          "newest_published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Newest Published At"
+          }
+        },
+        "required": [
+          "items",
+          "by_status",
+          "by_confidence",
+          "by_category",
+          "by_format",
+          "by_language",
+          "by_vocal",
+          "by_music_style",
+          "by_published_day",
+          "newest_published_at"
+        ],
+        "title": "CorpusBreakdown",
+        "type": "object"
+      },
       "CorpusMeta": {
         "additionalProperties": false,
         "properties": {
@@ -884,6 +984,13 @@
             "title": "By Category",
             "type": "array"
           },
+          "by_confidence": {
+            "items": {
+              "$ref": "#/components/schemas/Count"
+            },
+            "title": "By Confidence",
+            "type": "array"
+          },
           "by_format": {
             "items": {
               "$ref": "#/components/schemas/Count"
@@ -899,6 +1006,7 @@
             "type": "array"
           },
           "by_music_style": {
+            "description": "AI music items only; an item with several styles counts once in each",
             "items": {
               "$ref": "#/components/schemas/Count"
             },
@@ -906,6 +1014,7 @@
             "type": "array"
           },
           "by_published_day": {
+            "description": "ISO day, or 'unknown' when not reported",
             "items": {
               "$ref": "#/components/schemas/Count"
             },
@@ -917,6 +1026,14 @@
               "$ref": "#/components/schemas/Count"
             },
             "title": "By Status",
+            "type": "array"
+          },
+          "by_vocal": {
+            "description": "AI music items only, by vocal presence",
+            "items": {
+              "$ref": "#/components/schemas/Count"
+            },
+            "title": "By Vocal",
             "type": "array"
           },
           "country": {
@@ -942,15 +1059,17 @@
           }
         },
         "required": [
-          "country",
           "items",
           "by_status",
+          "by_confidence",
           "by_category",
           "by_format",
           "by_language",
+          "by_vocal",
           "by_music_style",
           "by_published_day",
-          "newest_published_at"
+          "newest_published_at",
+          "country"
         ],
         "title": "CountryRow",
         "type": "object"

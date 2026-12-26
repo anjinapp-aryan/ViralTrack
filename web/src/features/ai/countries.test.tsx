@@ -27,6 +27,8 @@ const UNKNOWN_ROW = {
   country: 'unknown',
   items: 1,
   by_status: [{ key: 'POSSIBLY_AI', count: 1 }],
+  by_confidence: [{ key: 'low', count: 1 }],
+  by_vocal: [],
   by_music_style: [],
   newest_published_at: null,
   by_category: [{ key: 'AI_NORMAL_VIDEO', count: 1 }],
@@ -135,6 +137,48 @@ describe('Country Explorer basis', () => {
   })
 })
 
+describe('Country Explorer worldwide', () => {
+  it.each(['creator', 'discovery'] as const)(
+    'counts every worldwide list over the matching items, with the trend, on the %s basis',
+    async (basis) => {
+      const { screen, calls } = await renderApp(
+        `/ai/countries?basis=${basis}`,
+        api({
+          '/api/v1/ai/countries': json(
+            basis === 'creator' ? CREATOR : DISCOVERY
+          ),
+        })
+      )
+      const world = screen.getByRole('region', { name: /^Worldwide/ })
+      // 4 + 2 = the 6 matching items; the summary's corpus-wide 'Unclassified' is not mixed in
+      const status = world.getByRole('list', { name: 'AI status' })
+      await expect.element(status).toHaveTextContent('Likely AI4')
+      await expect.element(status).toHaveTextContent('Confirmed AI2')
+      await expect.element(status).not.toHaveTextContent('Unclassified')
+      await expect
+        .element(world.getByText(/6 collected items with a publication day/))
+        .toBeInTheDocument()
+      await expect
+        .element(
+          screen
+            .getByRole('complementary', { name: 'Countries' })
+            .getByRole('button', { name: /Worldwide/ })
+        )
+        .toHaveTextContent('6')
+      // only the filter options need the summary; the worldwide group comes with the countries
+      expect(sent(calls, '/api/v1/ai/summary')).toHaveLength(1)
+      expect(sent(calls, '/api/v1/ai/countries')).toHaveLength(1)
+    }
+  )
+
+  it('says that audience country is unavailable', async () => {
+    const { screen } = await renderApp('/ai/countries', api())
+    await expect
+      .element(screen.getByTestId('country-source'))
+      .toHaveTextContent(/Audience country is unavailable/)
+  })
+})
+
 describe('Country Explorer selection', () => {
   it('shows a selected country with its breakdowns, trend and supporting videos', async () => {
     const { screen, calls } = await renderApp(
@@ -194,6 +238,12 @@ describe('Country Explorer selection', () => {
     await expect
       .element(videos.getByRole('link', { name: /Browse all in Discover/ }))
       .toHaveAttribute('href', expect.stringContaining('/ai/discover'))
+    await expect
+      .element(videos.getByRole('link', { name: /Opportunities here/ }))
+      .toHaveAttribute(
+        'href',
+        expect.stringMatching(/^\/ai\/opportunities\?.*IN/)
+      )
   })
 
   it('shows the day strip with several days and the unknown day separately', async () => {
@@ -251,6 +301,21 @@ describe('Country Explorer selection', () => {
       .element(screen.getByRole('region', { name: /Supporting videos/ }))
       .toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/market share/i)
+  })
+})
+
+describe('Country comparison of music', () => {
+  it('takes music shares within AI music items, and shows no zero for a country without any', async () => {
+    const { screen } = await renderApp(
+      '/ai/countries?country=%5B%22US%22%2C%22unknown%22%5D',
+      api({ '/api/v1/ai/countries': json(CREATOR) })
+    )
+    const table = screen.getByRole('region', { name: 'Comparison table' })
+    // US: 1 of its 1 music items (it has 2 items); the unknown group has no music at all
+    const row = table.getByRole('row', { name: /^Vocals not stated/ })
+    await expect.element(row).toHaveTextContent('1 (100%)')
+    await expect.element(row).toHaveTextContent('No AI music items')
+    await expect.element(row).not.toHaveTextContent('0 (0%)')
   })
 })
 
@@ -322,5 +387,7 @@ describe('Country Explorer states, accessibility and layout', () => {
       )
       .toBeInTheDocument()
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(375)
+    // the table scrolls inside its own region, which a keyboard can reach
+    expect(await seriousViolations(screen.container)).toEqual([])
   })
 })

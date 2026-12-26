@@ -5,6 +5,7 @@ import {
   FORMAT_LABEL,
   MUSIC_STYLE_LABEL,
   STATUS_LABEL,
+  VOCAL_LABEL,
   label,
   languageName,
 } from '../labels'
@@ -13,6 +14,8 @@ type Dimension = {
   title: string
   pick: (r: CountryRow) => Count[]
   name: (key: string) => string
+  /** Counts AI music items only, so its shares are taken within them. */
+  musicOnly?: boolean
 }
 
 const DIMENSIONS: Dimension[] = [
@@ -36,8 +39,20 @@ const DIMENSIONS: Dimension[] = [
     title: 'Music style',
     pick: (r) => r.by_music_style,
     name: (k) => label(MUSIC_STYLE_LABEL, k),
+    musicOnly: true,
+  },
+  {
+    title: 'Vocals',
+    pick: (r) => r.by_vocal,
+    name: (k) => label(VOCAL_LABEL, k),
+    musicOnly: true,
   },
 ]
+
+/** AI music items of a row: each has exactly one vocal value. */
+function musicItems(r: CountryRow): number {
+  return r.by_vocal.reduce((a, c) => a + c.count, 0)
+}
 
 function share(count: number, items: number): string {
   return items > 0 ? `${Math.round((count / items) * 100)}%` : '–'
@@ -69,7 +84,13 @@ export function CountryCompare({
           size of the country&apos;s market.
         </p>
       </div>
-      <div className='overflow-x-auto'>
+      {/* focusable, so a keyboard can scroll the table on a narrow screen */}
+      <div
+        role='region'
+        aria-label='Comparison table'
+        tabIndex={0}
+        className='overflow-x-auto rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring'
+      >
         <table className='w-full min-w-[28rem] text-sm'>
           <caption className='sr-only'>
             Collected items per country, with the share of this country&apos;s
@@ -130,6 +151,7 @@ export function CountryCompare({
                     className='pt-3 pb-1 text-start text-xs font-semibold text-muted-foreground'
                   >
                     {d.title}
+                    {d.musicOnly && ' (share of AI music items)'}
                   </th>
                 </tr>
                 {keys.map((k) => (
@@ -141,6 +163,17 @@ export function CountryCompare({
                       {d.name(k)}
                     </th>
                     {rows.map((r) => {
+                      const base = d.musicOnly ? musicItems(r) : r.items
+                      if (base === 0)
+                        return (
+                          <td
+                            key={r.country}
+                            className='px-2 py-1 text-end text-muted-foreground'
+                          >
+                            <span aria-hidden>–</span>
+                            <span className='sr-only'>No AI music items</span>
+                          </td>
+                        )
                       const n = d.pick(r).find((c) => c.key === k)?.count ?? 0
                       return (
                         <td
@@ -149,7 +182,7 @@ export function CountryCompare({
                         >
                           {fullNumber(n)}{' '}
                           <span className='text-muted-foreground'>
-                            ({share(n, r.items)})
+                            ({share(n, base)})
                           </span>
                         </td>
                       )

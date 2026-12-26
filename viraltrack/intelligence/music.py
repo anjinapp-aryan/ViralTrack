@@ -7,12 +7,15 @@ AI_VIDEO_WITH_MUSIC is excluded because its music only supports the visuals.
 1. Vocal presence: VOCAL, INSTRUMENTAL or UNKNOWN.
    - VOCAL needs explicit wording: lyrics, lyrical, vocals, singer, sung, duet, rap, qawwali, ghazal or
      lullaby.
-   - INSTRUMENTAL needs "instrumental", "no vocals" or a named solo instrument (piano, flute, violin, guitar,
-     sitar, veena ...).
+   - INSTRUMENTAL needs "instrumental" or "no vocals", or a named instrument (piano, flute, violin, guitar,
+     sitar, veena ...) when the title does not call the item a song. A "guitar love song" is usually sung,
+     so an instrument name alone decides nothing there.
    - Evidence for both is contradictory, so the result is UNKNOWN. No evidence is also UNKNOWN. "Song" alone
      is not evidence of vocals, because creators call instrumentals songs too.
 2. Style: any of DEVOTIONAL, ROMANTIC_EMOTIONAL, CINEMATIC and BACKGROUND_AMBIENT, or none.
    - Each style needs one explicit term from its lexicon in the title, a hashtag or a creator tag.
+   - On an AI_MUSIC_VIDEO, "cinematic" alone usually describes the picture (the classifier itself reads it
+     as visual evidence), so CINEMATIC needs wording about the music: "cinematic music", "film score" ...
    - Deity, artist and film names are not used, so a style is never inferred from who or what a song is
      about.
    - No match means no style (an empty list), shown as "Unspecified". It is never guessed.
@@ -32,7 +35,7 @@ from enum import Enum
 from viraltrack.intelligence.classifier import labels_of
 from viraltrack.intelligence.taxonomy import ContentCategory
 
-MUSIC_RULES_VERSION = "ai-music-rules/1.0.0"
+MUSIC_RULES_VERSION = "ai-music-rules/1.1.0"
 MUSIC_CATEGORIES = (ContentCategory.AI_MUSIC_VIDEO, ContentCategory.AI_MUSIC_AUDIO)
 
 _F = re.IGNORECASE | re.UNICODE
@@ -68,14 +71,21 @@ _VOCAL_RX = _rx(
     r"lyrics?|lyrical|vocals?|singers?|sung by|duet|rap|qawwali|ghazal|lullaby|a cappella|acapella"
 )
 _VOCAL_LABELS = frozenset({"lyrics", "lyrical", "vocals", "aivocals", "aisinger", "singer", "duet", "rap"})
-_INSTRUMENTAL_RX = _rx(
-    r"instrumentals?|no vocals|without vocals|piano|flute|violin|cello|guitar|sitar|veena|santoor|"
-    r"tabla|shehnai|bansuri|orchestral instrumental"
+_INSTRUMENTAL_RX = _rx(r"instrumentals?|no vocals|without vocals")
+_INSTRUMENTAL_LABELS = frozenset({"instrumental", "aiinstrumental", "novocals"})
+# A named instrument is weaker evidence: it is ignored when the title calls the item a song (1.1.0).
+_INSTRUMENT_RX = _rx(
+    r"piano|flute|violin|cello|guitar|sitar|veena|santoor|tabla|shehnai|bansuri"
 )
-_INSTRUMENTAL_LABELS = frozenset({
-    "instrumental", "aiinstrumental", "piano", "pianomusic", "flute", "flutemusic", "violin", "guitar",
-    "sitar", "veena", "novocals",
+_INSTRUMENT_LABELS = frozenset({
+    "piano", "pianomusic", "flute", "flutemusic", "violin", "guitar", "sitar", "veena",
 })
+# Not song words: "no singing", संगीत (music, contains गीत) and বাগান (garden, contains গান).
+_SONG_RX = re.compile(
+    r"(?<![\w-])(?:songs?|(?<!no )(?<!without )singing)(?![\w-])"
+    r"|ಹಾಡು|ಗೀತೆ|गाना|(?<!सं)गीत|பாடல்|పాట|ഗാനം|(?:^|(?<=[\s|,.:;!?#()\[\]/-]))গান|노래|歌",
+    _F,
+)
 
 _STYLE_RX = {
     MusicStyle.DEVOTIONAL: re.compile(
@@ -108,13 +118,26 @@ _STYLE_LABELS = {
         "breakupsong",
     }),
     MusicStyle.CINEMATIC: frozenset({
-        "cinematic", "aicinematic", "epicmusic", "orchestral", "trailermusic", "filmscore",
+        "cinematic", "aicinematic", "cinematicmusic", "epicmusic", "orchestral", "trailermusic", "filmscore",
     }),
     MusicStyle.BACKGROUND_AMBIENT: frozenset({
         "lofi", "lofimusic", "backgroundmusic", "bgm", "ambient", "ambientmusic", "relaxingmusic",
         "sleepmusic", "studymusic", "meditationmusic", "chillbeats", "nocopyrightmusic",
     }),
 }
+
+# On a music video, "cinematic" must be said of the music, not of the picture (1.1.0).
+_CINEMATIC_VIDEO_RX = _rx(
+    r"(?:cinematic[\s-]+(?:background\s+)?|epic\s+|trailer\s+)music(?!\s+videos?(?![\w-]))|"
+    r"cinematic[\s-]+(?:score|soundtrack|instrumental)|orchestral|film score|movie score|ost"
+)
+_CINEMATIC_VIDEO_LABELS = _STYLE_LABELS[MusicStyle.CINEMATIC] - {"cinematic", "aicinematic"}
+
+
+def _style_rules(category: ContentCategory, style: MusicStyle) -> tuple[re.Pattern, frozenset[str]]:
+    if style is MusicStyle.CINEMATIC and category is ContentCategory.AI_MUSIC_VIDEO:
+        return _CINEMATIC_VIDEO_RX, _CINEMATIC_VIDEO_LABELS
+    return _STYLE_RX[style], _STYLE_LABELS[style]
 
 
 def _find(rx: re.Pattern, labels_set: frozenset[str], title: str, tag_text: str, hashtags: set[str],
@@ -145,6 +168,10 @@ def profile(category: ContentCategory, title: str | None, tags: tuple[str, ...])
 
     sung = _find(_VOCAL_RX, _VOCAL_LABELS, *where)
     played = _find(_INSTRUMENTAL_RX, _INSTRUMENTAL_LABELS, *where)
+    named = None if played else _find(_INSTRUMENT_RX, _INSTRUMENT_LABELS, *where)
+    maybe_sung = bool(named and _SONG_RX.search(title_text))
+    if named and not maybe_sung:
+        played = named
     if sung and played:
         vocal = Vocal.UNKNOWN
         vocal_reason = f"contradictory: vocal wording ({sung}) and instrumental ({played})"
@@ -152,12 +179,15 @@ def profile(category: ContentCategory, title: str | None, tags: tuple[str, ...])
         vocal, vocal_reason = Vocal.VOCAL, f"vocal wording: {sung}"
     elif played:
         vocal, vocal_reason = Vocal.INSTRUMENTAL, f"instrumental wording: {played}"
+    elif maybe_sung:
+        vocal = Vocal.UNKNOWN
+        vocal_reason = f"an instrument is named ({named}), but the title calls it a song, which may be sung"
     else:
         vocal, vocal_reason = Vocal.UNKNOWN, "no wording says whether it is sung or instrumental"
 
     styles, evidence = [], []
     for style in MusicStyle:
-        hit = _find(_STYLE_RX[style], _STYLE_LABELS[style], *where)
+        hit = _find(*_style_rules(category, style), *where)
         if hit:
             styles.append(style)
             evidence.append(f"{style.value}: {hit}")

@@ -257,6 +257,39 @@ describe('AI overview breakdowns', () => {
     expect(router.state.location.search).toMatchObject({ language: ['kn'] })
   })
 
+  it('orders the opportunities by their newest supporting video, unknown dates last', async () => {
+    const at = (key: string, date: string | null) => ({
+      ...OPP,
+      key,
+      summary: `Group ${key}`,
+      newest_published_at: date,
+    })
+    const { screen } = await renderApp(
+      '/ai',
+      api({
+        '/api/v1/ai/opportunities': json({
+          ...OPPS,
+          data: [
+            at('undated', null),
+            at('old', '2026-11-01T00:00:00Z'),
+            at('new', '2026-11-20T00:00:00Z'),
+            at('mid', '2026-11-10T00:00:00Z'),
+          ],
+        }),
+      })
+    )
+    const opps = screen.getByRole('region', {
+      name: 'Recently discovered opportunities',
+    })
+    await expect.element(opps.getByText('Group new')).toBeInTheDocument()
+    expect(
+      opps
+        .getByText(/^Group /)
+        .elements()
+        .map((e) => e.textContent)
+    ).toEqual(['Group new', 'Group mid', 'Group old'])
+  })
+
   it('explains when there is no opportunity yet', async () => {
     const { screen } = await renderApp(
       '/ai',

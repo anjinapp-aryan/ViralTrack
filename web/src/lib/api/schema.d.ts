@@ -275,6 +275,8 @@ export interface components {
              * @description matching items; with discovery markets one item may be in several rows
              */
             total_items: number;
+            /** @description every matching item counted once, whatever its country and whatever `country` limits */
+            worldwide: components["schemas"]["CorpusBreakdown"];
         };
         /** AIOpportunities */
         AIOpportunities: {
@@ -489,6 +491,41 @@ export interface components {
              */
             similar_items: number;
         };
+        /**
+         * CorpusBreakdown
+         * @description Counts of one group of matching items. Every list counts the same `items`, never the whole corpus.
+         */
+        CorpusBreakdown: {
+            /** By Category */
+            by_category: components["schemas"]["Count"][];
+            /** By Confidence */
+            by_confidence: components["schemas"]["Count"][];
+            /** By Format */
+            by_format: components["schemas"]["Count"][];
+            /** By Language */
+            by_language: components["schemas"]["Count"][];
+            /**
+             * By Music Style
+             * @description AI music items only; an item with several styles counts once in each
+             */
+            by_music_style: components["schemas"]["Count"][];
+            /**
+             * By Published Day
+             * @description ISO day, or 'unknown' when not reported
+             */
+            by_published_day: components["schemas"]["Count"][];
+            /** By Status */
+            by_status: components["schemas"]["Count"][];
+            /**
+             * By Vocal
+             * @description AI music items only, by vocal presence
+             */
+            by_vocal: components["schemas"]["Count"][];
+            /** Items */
+            items: number;
+            /** Newest Published At */
+            newest_published_at: string | null;
+        };
         /** CorpusMeta */
         CorpusMeta: {
             /** Candidate Limit */
@@ -583,16 +620,29 @@ export interface components {
         CountryRow: {
             /** By Category */
             by_category: components["schemas"]["Count"][];
+            /** By Confidence */
+            by_confidence: components["schemas"]["Count"][];
             /** By Format */
             by_format: components["schemas"]["Count"][];
             /** By Language */
             by_language: components["schemas"]["Count"][];
-            /** By Music Style */
+            /**
+             * By Music Style
+             * @description AI music items only; an item with several styles counts once in each
+             */
             by_music_style: components["schemas"]["Count"][];
-            /** By Published Day */
+            /**
+             * By Published Day
+             * @description ISO day, or 'unknown' when not reported
+             */
             by_published_day: components["schemas"]["Count"][];
             /** By Status */
             by_status: components["schemas"]["Count"][];
+            /**
+             * By Vocal
+             * @description AI music items only, by vocal presence
+             */
+            by_vocal: components["schemas"]["Count"][];
             /**
              * Country
              * @description ISO 3166-1 alpha-2 code, or 'unknown'

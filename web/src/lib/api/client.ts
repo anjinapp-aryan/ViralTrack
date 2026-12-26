@@ -35,6 +35,7 @@ export type AiOpportunity = Schemas['Opportunity']
 export type CorpusMeta = Schemas['CorpusMeta']
 export type Count = Schemas['Count']
 export type CountryRow = Schemas['CountryRow']
+export type CorpusBreakdown = Schemas['CorpusBreakdown']
 export type AiContentParams = NonNullable<
   paths['/api/v1/ai/content']['get']['parameters']['query']
 >

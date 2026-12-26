@@ -40,6 +40,7 @@ import {
   FORMAT_CHOICES,
   STATUSES,
   activeFilters,
+  musicFiltersApply,
   type AiSearch,
   type Category,
 } from '../search-params'
@@ -235,7 +236,12 @@ function Picker({
 
 type Active = { key: string; label: string; clear: Partial<AiSearch> }
 
-function activeList(search: AiSearch, musicPage: boolean): Active[] {
+const NOT_APPLIED = ' (not applied on this page)'
+
+function activeList(
+  search: AiSearch,
+  scope: readonly Category[] | undefined
+): Active[] {
   const out: Active[] = []
   if (search.period && search.period !== DEFAULT_PERIOD)
     out.push({
@@ -272,13 +278,17 @@ function activeList(search: AiSearch, musicPage: boolean): Active[] {
   for (const c of search.category ?? [])
     out.push({
       key: `category-${c}`,
-      label: CATEGORY_LABEL[c],
+      label: `${CATEGORY_LABEL[c]}${scope && !scope.includes(c) ? NOT_APPLIED : ''}`,
       clear: {
         category: (search.category ?? []).filter((x) => x !== c),
       },
     })
   // vocal and style keep only AI music items: say so wherever the page is not the music page
-  const only = musicPage ? '' : ' (AI music only)'
+  const only = isMusicScope(scope)
+    ? ''
+    : musicFiltersApply(scope)
+      ? ' (AI music only)'
+      : NOT_APPLIED
   for (const s of search.style ?? [])
     out.push({
       key: `style-${s}`,
@@ -310,11 +320,12 @@ export function AiFilters({
 }: Props) {
   const statuses = search.status ?? [...DEFAULT_STATUSES]
   const basis = search.basis ?? 'creator'
-  const active = activeList(search, isMusicScope(scope))
-  const count = activeFilters(search)
+  const active = activeList(search, scope)
+  const count = activeFilters(search, scope)
   // one per pill below: the status choice counts once, each category on its own
   const contentCount =
-    (search.status?.length ? 1 : 0) + (search.category?.length ?? 0)
+    (search.status?.length ? 1 : 0) +
+    (search.category ?? []).filter((c) => !scope || scope.includes(c)).length
   const [open, setOpen] = useState(contentCount > 0)
   const clean = (patch: Partial<AiSearch>) => {
     const next: Partial<AiSearch> = { ...patch }
@@ -512,7 +523,7 @@ export function AiFilters({
             <X aria-hidden className='size-3.5' />
           </button>
         ))}
-        {count > 0 && (
+        {active.length > 0 && (
           <Button
             variant='ghost'
             size='sm'

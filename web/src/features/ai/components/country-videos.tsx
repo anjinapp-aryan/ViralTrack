@@ -15,6 +15,8 @@ import { Loaded } from './loaded'
 import { EmptyNote } from './parts'
 
 const SHOWN = 12
+const LINK =
+  'inline-flex items-center gap-1 rounded-md text-sm font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring'
 
 const SOURCE_SHORT: Record<string, string> = {
   creator_declared_channel_country: 'declared by the channel, unverified',
@@ -106,14 +108,24 @@ export function CountryVideos({
           </h2>
           <p className='text-xs text-muted-foreground'>{title}</p>
         </div>
-        <Link
-          to='/ai/discover'
-          search={{ ...search, sort: 'views', page: undefined } as never}
-          className='inline-flex items-center gap-1 rounded-md text-sm font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring'
-        >
-          Browse all in Discover
-          <ArrowRight aria-hidden className='size-3.5' />
-        </Link>
+        <div className='flex flex-wrap gap-x-4 gap-y-1'>
+          <Link
+            to='/ai/discover'
+            search={{ ...search, sort: 'views', page: undefined } as never}
+            className={LINK}
+          >
+            Browse all in Discover
+            <ArrowRight aria-hidden className='size-3.5' />
+          </Link>
+          <Link
+            to='/ai/opportunities'
+            search={{ ...search, page: undefined } as never}
+            className={LINK}
+          >
+            Opportunities here
+            <ArrowRight aria-hidden className='size-3.5' />
+          </Link>
+        </div>
       </div>
       <Loaded q={q} label='Supporting video list'>
         {(d) =>

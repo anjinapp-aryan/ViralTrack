@@ -1,8 +1,8 @@
 # AI Content Intelligence
 
-Date: 2026-11-25. Status: implemented and tested offline; **not committed**. It needs owner review. No live
-YouTube request was made, no quota was spent and no worker was started. The submodule is unchanged at
-`d872014`.
+Date: 2026-11-25, updated 2026-12-26. Status: implemented on branch `feat/ai-content-intelligence` (PR #1, not
+merged). The submodule is unchanged at `d872014`. The country and music milestone is described in
+`COUNTRY_AND_MUSIC_MILESTONE.md`.
 
 ## 1. What it does
 
@@ -226,7 +226,7 @@ The three dimensions are kept apart:
 |---|---|
 | `/api/v1/ai/content` | `period`, `status[]`, `category[]`, `format[]`, `creator_country[]`, `discovery_country[]`, `language[]`, `sort` (views or published_at), `page`, `page_size` |
 | `/api/v1/ai/summary` | The same filters. Counts by status, category, format, confidence, creator country, discovery market and language, plus the recent items |
-| `/api/v1/ai/countries` | `basis` (creator or discovery), filters and `country[]`. One row per country |
+| `/api/v1/ai/countries` | `basis` (creator or discovery), filters and `country[]`. One row per country, plus `worldwide`: every matching item counted once |
 | `/api/v1/ai/opportunities` | `basis`, filters, `min_items` (2 to 50) and `limit`. Opportunities with evidence and briefs |
 
 - **Strict schemas** (`extra=forbid`). `GuardedJSONResponse` checks every body. No foundation payload is

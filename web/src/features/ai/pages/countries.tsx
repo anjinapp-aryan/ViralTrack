@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Globe2, Info, Search } from 'lucide-react'
-import type { Count, CountryRow } from '@/lib/api/client'
+import type { CorpusBreakdown } from '@/lib/api/client'
 import { useAiCountries, useAiSummary } from '@/lib/api/queries'
 import { absoluteDate, fullNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -13,23 +13,21 @@ import { CountryVideos } from '../components/country-videos'
 import { Loaded } from '../components/loaded'
 import { BarList, CorpusStrip, EmptyNote, StatTile } from '../components/parts'
 import {
+  AUDIENCE_UNAVAILABLE,
   CATEGORY_LABEL,
+  CONFIDENCE_LABEL,
   COUNTRY_SOURCE_LABEL,
   FORMAT_LABEL,
   MUSIC_RULES_HINT,
   MUSIC_STYLE_LABEL,
   STATUS_LABEL,
+  VOCAL_LABEL,
   countOf,
   countryName,
   label,
   languageName,
 } from '../labels'
-import {
-  DEFAULT_PERIOD,
-  countriesParams,
-  optionParams,
-  summaryParams,
-} from '../search-params'
+import { DEFAULT_PERIOD, countriesParams, optionParams } from '../search-params'
 import { useAiSearch } from '../use-ai-search'
 
 const COMPARE_MAX = 4
@@ -42,22 +40,6 @@ function placeName(code: string, basis: Basis): string {
   return basis === 'creator'
     ? 'Unknown (not declared)'
     : "Outside ViralTrack's regional collections"
-}
-
-function addDays(rows: CountryRow[]): Count[] {
-  const days = new Map<string, number>()
-  for (const r of rows)
-    for (const d of r.by_published_day)
-      days.set(d.key, (days.get(d.key) ?? 0) + d.count)
-  return [...days].map(([key, count]) => ({ key, count }))
-}
-
-function newest(rows: CountryRow[]): string | null {
-  const all = rows
-    .map((r) => r.newest_published_at)
-    .filter((d): d is string => !!d)
-    .sort()
-  return all[all.length - 1] ?? null
 }
 
 function SampleNote({
@@ -76,87 +58,86 @@ function SampleNote({
   )
 }
 
+/** One group's breakdowns. Every list counts the same items: the group's matching ones. */
 function Detail({
   title,
-  items,
+  row,
   windowLabel,
-  newestAt,
-  category,
-  format,
-  language,
-  status,
-  music,
-  days,
-  daysNote,
 }: {
   title: string
-  items: number
+  row: CorpusBreakdown
   windowLabel: string
-  newestAt: string | null
-  category: Count[]
-  format: Count[]
-  language: Count[]
-  status: Count[]
-  music: Count[]
-  days: Count[] | null
-  daysNote?: string
 }) {
-  const hasMusic = music.some((c) => c.count > 0)
   return (
     <section aria-label={title} className='flex min-w-0 flex-col gap-3'>
       <div className='flex flex-col gap-1'>
         <h2 className='text-base font-semibold'>{title}</h2>
-        <SampleNote items={items} windowLabel={windowLabel} />
+        <SampleNote items={row.items} windowLabel={windowLabel} />
       </div>
       <div className='grid grid-cols-2 gap-3 sm:grid-cols-4'>
-        <StatTile label='Collected items' value={items} />
+        <StatTile label='Collected items' value={row.items} />
         <StatTile
           label='Short-form by duration'
-          value={countOf(format, 'short_form')}
+          value={countOf(row.by_format, 'short_form')}
         />
-        <StatTile label='Long-form' value={countOf(format, 'long_form')} />
+        <StatTile
+          label='Long-form'
+          value={countOf(row.by_format, 'long_form')}
+        />
         <div className='flex min-h-28 flex-col gap-1 rounded-xl border bg-card p-4 shadow-xs'>
           <span className='text-xs leading-4 text-muted-foreground'>
             Newest publication
           </span>
           <span className='text-base font-semibold'>
-            {absoluteDate(newestAt) ?? 'Not reported'}
+            {absoluteDate(row.newest_published_at) ?? 'Not reported'}
           </span>
         </div>
       </div>
       <div className='grid gap-3 xl:grid-cols-2'>
         <BarList
           title='AI category'
-          counts={category}
+          counts={row.by_category}
           name={(k) => label(CATEGORY_LABEL, k)}
         />
         <BarList
           title='AI status'
-          counts={status}
+          counts={row.by_status}
           name={(k) => label(STATUS_LABEL, k)}
         />
-        <BarList title='Language' counts={language} name={languageName} />
+        <BarList
+          title='Language'
+          counts={row.by_language}
+          name={languageName}
+        />
         <BarList
           title='Format'
-          counts={format}
+          counts={row.by_format}
           name={(k) => label(FORMAT_LABEL, k)}
         />
-        {hasMusic && (
+        {row.by_music_style.length > 0 && (
           <BarList
             title='Music style'
             description={MUSIC_RULES_HINT}
-            counts={music}
+            counts={row.by_music_style}
             name={(k) => label(MUSIC_STYLE_LABEL, k)}
           />
         )}
+        {row.by_vocal.length > 0 && (
+          <BarList
+            title='Vocals'
+            description='AI music items only, as the wording states'
+            counts={row.by_vocal}
+            name={(k) => label(VOCAL_LABEL, k)}
+          />
+        )}
+        <BarList
+          title='Classification evidence'
+          description='How strong the AI evidence is for these items'
+          counts={row.by_confidence}
+          name={(k) => label(CONFIDENCE_LABEL, k)}
+        />
       </div>
-      {days ? (
-        <CountryTrend days={days} windowLabel={windowLabel} />
-      ) : (
-        <EmptyNote title='Recent discoveries by publication day'>
-          {daysNote}
-        </EmptyNote>
-      )}
+      <CountryTrend days={row.by_published_day} windowLabel={windowLabel} />
     </section>
   )
 }
@@ -166,19 +147,18 @@ export function CountriesPage() {
   const [query, setQuery] = useState('')
   const options = useAiSummary(optionParams(search))
   const countries = useAiCountries(countriesParams(search))
-  const worldwide = useAiSummary(
-    summaryParams({ ...search, country: undefined })
-  )
   const windowLabel =
     PERIODS.find((p) => p.value === (search.period ?? DEFAULT_PERIOD))?.label ??
     'this window'
   const selected = search.country ?? []
-  const pick = (code: string) => {
-    const next = selected.includes(code)
-      ? selected.filter((c) => c !== code)
-      : [...selected, code].slice(-COMPARE_MAX)
-    update({ country: next.length ? next : undefined })
-  }
+  const pick = (code: string) =>
+    update((prev) => {
+      const now = prev.country ?? []
+      const next = now.includes(code)
+        ? now.filter((c) => c !== code)
+        : [...now, code].slice(-COMPARE_MAX)
+      return { country: next.length ? next : undefined }
+    })
   return (
     <>
       <AiFilters
@@ -201,7 +181,6 @@ export function CountriesPage() {
           const missing = selected.filter(
             (c) => !rows.some((r) => r.country === c)
           )
-          const w = worldwide.data
           return (
             <>
               <CorpusStrip meta={d.meta} />
@@ -219,7 +198,7 @@ export function CountriesPage() {
                   {label(COUNTRY_SOURCE_LABEL, d.country_source)}{' '}
                   <span className='text-muted-foreground'>
                     The two bases are never mixed; switch with Country basis
-                    above.
+                    above. {AUDIENCE_UNAVAILABLE}
                   </span>
                 </p>
               </div>
@@ -269,7 +248,7 @@ export function CountriesPage() {
                         <Globe2 aria-hidden className='size-4' />
                         <span className='flex-1'>Worldwide</span>
                         <span className='text-muted-foreground tabular-nums'>
-                          {w ? fullNumber(w.matching) : '…'}
+                          {fullNumber(d.worldwide.items)}
                         </span>
                       </button>
                     </li>
@@ -326,21 +305,11 @@ export function CountriesPage() {
                       filters.
                     </EmptyNote>
                   ) : picked.length === 0 ? (
-                    w ? (
-                      <Detail
-                        title='Worldwide (the whole collected corpus)'
-                        items={w.matching}
-                        windowLabel={windowLabel}
-                        newestAt={newest(rows)}
-                        category={w.by_category}
-                        format={w.by_format}
-                        language={w.by_language}
-                        status={w.by_status}
-                        music={w.by_music_style}
-                        days={d.basis === 'creator' ? addDays(rows) : null}
-                        daysNote='Shown per market only: one video can be found in several markets.'
-                      />
-                    ) : null
+                    <Detail
+                      title='Worldwide (the whole collected corpus)'
+                      row={d.worldwide}
+                      windowLabel={windowLabel}
+                    />
                   ) : (
                     <>
                       {picked.length > 1 && (
@@ -356,15 +325,8 @@ export function CountriesPage() {
                           <Detail
                             key={r.country}
                             title={name(r.country)}
-                            items={r.items}
+                            row={r}
                             windowLabel={windowLabel}
-                            newestAt={r.newest_published_at}
-                            category={r.by_category}
-                            format={r.by_format}
-                            language={r.by_language}
-                            status={r.by_status}
-                            music={r.by_music_style}
-                            days={r.by_published_day}
                           />
                         ))}
                       </div>

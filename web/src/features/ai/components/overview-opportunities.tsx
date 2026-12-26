@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { ArrowRight, Lightbulb } from 'lucide-react'
 import type { AiOpportunity } from '@/lib/api/client'
 import { useAiOpportunities } from '@/lib/api/queries'
-import { fullNumber } from '@/lib/format'
+import { absoluteDate, fullNumber } from '@/lib/format'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -17,6 +17,16 @@ import { Loaded } from './loaded'
 import { EmptyNote } from './parts'
 
 const TOP = 3
+
+/** Newest supporting publication first; an unknown date comes last. Equal dates keep the API's order. */
+function newestFirst(data: AiOpportunity[]): AiOpportunity[] {
+  const at = (o: AiOpportunity) =>
+    o.newest_published_at ? Date.parse(o.newest_published_at) : -Infinity
+  return [...data].sort((a, b) => {
+    const [x, y] = [at(a), at(b)]
+    return x === y ? 0 : y - x
+  })
+}
 
 /** Words for the two levels shown here; the same wording as the Opportunities page. */
 const LEVEL = LEVEL_TEXT
@@ -56,6 +66,9 @@ function Row({ o }: { o: AiOpportunity }) {
         <span className='text-xs text-muted-foreground tabular-nums'>
           {fullNumber(o.item_count)} supporting videos
         </span>
+        <span className='text-xs text-muted-foreground'>
+          Newest: {absoluteDate(o.newest_published_at) ?? 'date not reported'}
+        </span>
         <Level name='Freshness' level={a.freshness.level} />
         <Level name='Evidence confidence' level={a.evidence_confidence.level} />
       </div>
@@ -64,8 +77,8 @@ function Row({ o }: { o: AiOpportunity }) {
 }
 
 /**
- * The first opportunity groups of the current filters, in the API's order (supporting items). The full
- * assessment and brief stay on the Opportunities page.
+ * The opportunity groups of the current filters with the newest supporting videos. The API returns the
+ * best-supported groups; this only reorders them by date. The full assessment and brief stay on the Opportunities page.
  */
 export function OverviewOpportunities({ search }: { search: AiSearch }) {
   const q = useAiOpportunities(opportunitiesParams(search))
@@ -77,7 +90,8 @@ export function OverviewOpportunities({ search }: { search: AiSearch }) {
             Recently discovered opportunities
           </h2>
           <p className='text-sm text-muted-foreground'>
-            The {TOP} groups with the most supporting videos for these filters.
+            Up to {TOP} groups with the newest supporting videos, among the
+            best-supported groups for these filters.
           </p>
         </div>
         <Button asChild variant='outline' size='sm'>
@@ -102,9 +116,11 @@ export function OverviewOpportunities({ search }: { search: AiSearch }) {
             </EmptyNote>
           ) : (
             <ol className='grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3'>
-              {d.data.slice(0, TOP).map((o) => (
-                <Row key={o.key} o={o} />
-              ))}
+              {newestFirst(d.data)
+                .slice(0, TOP)
+                .map((o) => (
+                  <Row key={o.key} o={o} />
+                ))}
             </ol>
           )
         }
