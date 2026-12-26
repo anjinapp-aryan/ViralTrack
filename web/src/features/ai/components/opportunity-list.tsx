@@ -61,7 +61,10 @@ function Dimension({
 export function Assessment({ o }: { o: AiOpportunity }) {
   const a = o.assessment
   return (
-    <section aria-label='Assessment' className='flex flex-col gap-1.5'>
+    <section
+      aria-label={`Assessment: ${o.brief.opportunity_title}`}
+      className='flex flex-col gap-1.5'
+    >
       <dl className='grid gap-2 sm:grid-cols-2 lg:grid-cols-5'>
         <Dimension name='Momentum' level={a.momentum.level}>
           {a.momentum.reason}

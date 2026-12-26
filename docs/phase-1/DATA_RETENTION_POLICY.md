@@ -174,4 +174,18 @@ The AI views add no table and no column. The five retention questions:
 
 One addition to existing data: a regional collection made with `collect_market` stores its niche under the
 label `vt-market-<cc> <query>`. That is a `niches` row (USER, KEEP), the same as any keyword the user
-chooses. Its video links cascade with the videos. No regional collection has been run.
+chooses. Its video links cascade with the videos. Ten regional
+collections ran on 2026-11-25 in the local `vt_real` database (`docs/ai-intelligence/LIVE_VALIDATION_PLAN.md`).
+
+## Files in the repository (2026-12-26)
+
+The retention job cleans the database only. It cannot reach tests, documents, screenshots or Git history, so collected
+content must not get there:
+
+- Test titles, names and tags are invented. When a real video shows a defect, write an invented title with the same
+  wording pattern.
+- Screenshots use the demo or test data.
+- Evidence files hold aggregates only: no titles, ids or tags.
+
+Committed content stays in Git history after it is removed from the files. Known exceptions and the open owner
+decisions are in `docs/ai-intelligence/RETENTION_COMPLIANCE_REPORT.md`.

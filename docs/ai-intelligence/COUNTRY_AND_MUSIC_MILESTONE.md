@@ -16,6 +16,8 @@ against the milestone's requirements and fixing what did not hold.
 | "Recently discovered opportunities" was ordered by group size | Ordered by the newest supporting video, unknown dates last |
 | Two music rules claimed more than the wording said | `ai-music-rules/1.1.0`, see `MUSIC_SUBCATEGORIES.md` |
 | The comparison table could not be scrolled with a keyboard on a phone | The table is a focusable, labelled region |
+| Browse and AI Video jumped from the page title to the video card headings, skipping a level | The result count is a second-level heading, and a test checks heading order on every AI page |
+| Every assessment region on the opportunities page had the same name | Each region is named after its opportunity |
 
 Country rows and the comparison also gained vocal presence. In the comparison, music shares are taken within a
 country's AI music items, and a country with none shows a dash. Country panels gained classification evidence, a link

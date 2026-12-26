@@ -88,13 +88,13 @@ function VideoList({
         {(d) => (
           <>
             <CorpusStrip meta={d.meta} showNotes={false} />
-            <p className='text-lg font-semibold'>
+            <h2 className='text-lg font-semibold'>
               {fullNumber(d.meta.total)} matching videos{' '}
               <span className='text-sm font-normal text-muted-foreground'>
                 {d.meta.returned > 0 &&
                   `showing ${(d.meta.page - 1) * d.meta.page_size + 1}–${(d.meta.page - 1) * d.meta.page_size + d.meta.returned}`}
               </span>
-            </p>
+            </h2>
             {d.data.length === 0 ? (
               <EmptyNote
                 title='No collected video matches these filters'

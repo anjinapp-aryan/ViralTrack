@@ -17,6 +17,7 @@ import {
   params,
   sent,
   seriousViolations,
+  structureViolations,
 } from './test-fixtures'
 
 afterEach(async () => {
@@ -733,6 +734,54 @@ describe('AI accessibility, themes and layout', () => {
       expect(await seriousViolations(screen.container)).toEqual([])
     }
   )
+
+  it.each(PAGES)(
+    'skips no heading level and repeats no landmark on %s',
+    async (path) => {
+      const { screen } = await renderApp(path, api())
+      await expect
+        .element(screen.getByText('TEST data').first())
+        .toBeInTheDocument()
+      expect(await structureViolations(screen.container)).toEqual([])
+    }
+  )
+
+  it('names each opportunity assessment, so no two landmarks are the same', async () => {
+    const [first] = OPPS.data
+    const title = 'A second synthetic group'
+    const second = {
+      ...first,
+      key: 'second',
+      brief: { ...first.brief, opportunity_title: title },
+    }
+    const { screen } = await renderApp(
+      '/ai/opportunities',
+      api({
+        '/api/v1/ai/opportunities': json({ ...OPPS, data: [first, second] }),
+      })
+    )
+    await expect
+      .element(screen.getByRole('region', { name: `Assessment: ${title}` }))
+      .toBeInTheDocument()
+    expect(await structureViolations(screen.container)).toEqual([])
+  })
+
+  it('skips no heading level when no video matches', async () => {
+    const { screen } = await renderApp(
+      '/ai/video',
+      api({
+        '/api/v1/ai/content': json({
+          ...CONTENT,
+          data: [],
+          meta: { ...CONTENT.meta, total: 0, returned: 0, has_more: false },
+        }),
+      })
+    )
+    await expect
+      .element(screen.getByText('No collected video matches these filters'))
+      .toBeInTheDocument()
+    expect(await structureViolations(screen.container)).toEqual([])
+  })
 
   it.each(['/ai', '/ai/discover', '/ai/countries'])(
     'has no serious accessibility violation in the dark theme on %s',

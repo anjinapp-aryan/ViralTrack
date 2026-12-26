@@ -112,23 +112,23 @@ count only in an unambiguous form: a hashtag or tag, "<tool> AI", a version ("Ve
 
 **Change in 1.1.0 (2026-11-29).** Under 1.0.0, videos about AI tools were rated LIKELY_AI or CONFIRMED_AI
 when the tool was named only in the tags, or when a tutorial's tags said "AI animated" about its examples.
-Examples: "10 Free A.I. Tools…", "Suno Free Plan Test…", "How to Make Animated Cartoon Videos with AI (Full
-Guide)". In 1.1.0:
+Invented examples of the three patterns: "6 Free A.I. Tools for a Paper Puppet Theatre", "Four A.I. Songs for a
+Puppet Show | Suno Free Plan Test", "How to Make Paper Puppet Videos with AI (Full Guide)". In 1.1.0:
 
 - **Strong tutorial wording now outranks a creator statement.** Strong wording is: how to, tutorial, review,
   step by step, free/best AI, "N AI tools", free plan/method/plugin, plugin, tested/testing. It also covers
   compound "how to make" phrases in Hindi (romanised and Devanagari), Telugu, Tamil, Kannada, Malayalam,
   Japanese and Korean.
 - **Weak wording keeps its 1.0.0 behaviour.** Weak wording ("vs", "news", "top 10", "explained", "guide",
-  "course") is common in AI-made stories and explainers. It outranks tools and labels only, so "Tiger vs Lion |
+  "course") is common in AI-made stories and explainers. It outranks tools and labels only, so "Kite vs Lantern |
   AI Animated Story" stays CONFIRMED_AI.
 - **Real-corpus effect.** On the local 30-day corpus (493 items, re-classified offline), 9 rows changed and
   nothing else moved:
   - 7 went from LIKELY_AI to POSSIBLY_AI;
   - 2 went from CONFIRMED_AI to POSSIBLY_AI.
 - **Not fixed.** A review whose title has none of these words still counts the tool named in its tags, for
-  example a Japanese review titled with 神コスパ. "I Made 2 Songs With Suno for FREE" stays LIKELY_AI, because
-  it does contain AI songs.
+  example a Japanese review whose title only uses slang for good value. A title such as "Two Puppet Songs Made
+  With Suno for Free" stays LIKELY_AI, because the video does contain AI songs.
 - **AI confidence and views never mix.** Neither influences the other.
 
 **Content category.** It is assigned only for CONFIRMED, LIKELY and POSSIBLY:

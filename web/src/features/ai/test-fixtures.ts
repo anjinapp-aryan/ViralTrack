@@ -353,3 +353,11 @@ export async function seriousViolations(root: Element) {
     .filter((v) => v.impact === 'serious' || v.impact === 'critical')
     .map((v) => `${v.id}: ${v.nodes.length}`)
 }
+
+/** Skipped heading levels and repeated landmarks. axe rates both "moderate", so `seriousViolations` omits them. */
+export async function structureViolations(root: Element) {
+  const result = await axe.run(root, {
+    runOnly: { type: 'rule', values: ['heading-order', 'landmark-unique'] },
+  })
+  return result.violations.flatMap((v) => v.nodes.map((n) => n.html))
+}
