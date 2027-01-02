@@ -1,9 +1,9 @@
 # Upstream Proposal: Read-Only Batch Video History Endpoint
 
-**Status:** Proposal / design only — **NO submodule edit made, NO PR submitted, NO database touched, NO live YouTube call made.**  
+**Status:** Refined draft — **NO submodule edit made, NO PR submitted, NO database touched, NO live YouTube call made.**  
 **Target upstream repository:** `pandich93/youtube-niche-finder` (MIT)  
 **Pinned commit audited:** `d87201454cd6210eb9a604fc663e2db61cefd2ca` (2026-10-25, PR #47)  
-**ViralTrack decision context:** **D4 — Historical batch read architecture** (see [REUSE_SECURITY_AND_ROADMAP.md](../phase-3ab/REUSE_SECURITY_AND_ROADMAP.md) / [HISTORICAL_OBSERVATION_ARCHITECTURE.md](../phase-3ab/HISTORICAL_OBSERVATION_ARCHITECTURE.md))
+**ViralTrack decision context:** **D4 — Historical batch read architecture (Option A APPROVED by owner; external PR submission NOT yet authorized).** See [PHASE_3B2_ARCHITECTURE_PLAN.md](PHASE_3B2_ARCHITECTURE_PLAN.md), [REUSE_SECURITY_AND_ROADMAP.md](../phase-3ab/REUSE_SECURITY_AND_ROADMAP.md), and [HISTORICAL_OBSERVATION_ARCHITECTURE.md](../phase-3ab/HISTORICAL_OBSERVATION_ARCHITECTURE.md).
 
 ---
 
@@ -36,7 +36,8 @@ The foundation's HTTP rate limiter (`backend/interfaces/http/api.py:121`, `180-2
 | Share alongside 200 req/min extension burst | **50.0%** (300/600) | **34.2%** (205/600) | Headroom preserved |
 | Concurrent 500-video reads before `429` (same IP/token) | **6** (or 4 w/ extension) | **120** (or 80 w/ extension) | **20× headroom** |
 | `video_stats_history` SQL queries per pass | **100** | **5** | **20× fewer** |
-| `videos`/`channels` + `video_changes` + `load_window()` calls | **300** extra queries | **0** | **Eliminated** |
+| Optional `published_at` lookup (`videos`) per pass | **100** (`videos`+`channels` join) | **5** (lightweight PK lookup) | **20× fewer** |
+| `video_changes` + `load_window()` calls | **200** extra queries | **0** | **Eliminated** |
 
 ---
 
@@ -54,10 +55,11 @@ Matches upstream's existing batch-ID convention (`POST /api/inspect/videos`, `ap
 
 ### Guarantees
 
-- **Zero YouTube quota:** Reads local Postgres (`video_stats_history`) only. Never calls YouTube.
+- **Zero YouTube quota:** Reads local Postgres (`video_stats_history`, plus optional nullable `published_at` lookup on `videos`) only. Never calls YouTube.
 - **No mutation:** Always read-only (`fetch=false` is implicit and non-configurable; `refresh` is not accepted).
-- **Raw snapshots only:** Never returns `expected`, `baselineMedianViews`, `outlierScore`, `vph*`, `acceleration`, or any derived curve/score.
-- **No `or 0` coercion:** SQL `NULL` values serialize as JSON `null`.
+- **Raw snapshots only:** Never returns `expected`, `baselineMedianViews`, `outlierScore`, `vph*`, `acceleration`, `ageHours`, `marks`, or any derived curve/score.
+- **Missing vs. numeric zero strictly preserved:** SQL `NULL` values MUST serialize as JSON `null` (never coerced with `or 0`). Numeric `0` values MUST serialize as JSON `0` (never collapsed to `null`).
+- **No silent row drop on missing `published_at`:** Snapshot rows in `video_stats_history` are returned even when `videos.published_at` is `null`/unparseable or when no matching `videos` row exists.
 
 ### Request body (JSON)
 
@@ -75,7 +77,7 @@ Matches upstream's existing batch-ID convention (`POST /api/inspect/videos`, `ap
 | `ids` | Yes | JSON array of non-empty strings; deduplicated preserving first-seen order; `1 <= len(unique_ids) <= 100`; each ID matches `^[A-Za-z0-9_-]{1,64}$` (or YouTube 11-char ID regex if upstream prefers stricter validation) | — |
 | `since` | No | Strict ISO-8601 timestamp with timezone offset (`Z` or `±HH:MM`), inclusive lower bound (`>=`) | `null` (no lower bound) |
 | `until` | No | Strict ISO-8601 timestamp with timezone offset (`Z` or `±HH:MM`), inclusive upper bound (`<=`); must be `>= since` when both set | `null` (no upper bound) |
-| `limitPerVideo` | No | Integer `1..500`; when a video has more matching snapshots than `limitPerVideo`, keep the **most recent** or **oldest** consistently (recommend returning oldest-to-newest up to `limitPerVideo`, OR newest `limitPerVideo` sorted ascending — document explicitly; recommend **oldest-to-newest from `since`** with `nextSince` cursor or **explicit `truncated: true`**) | `100` |
+| `limitPerVideo` | No | Integer `1..500`. When a video has more matching snapshots than `limitPerVideo`, apply **newest-first truncation** (keep the **`limitPerVideo` most recent** matching snapshots by parsed UTC timestamp), then return those retained points sorted **ascending by UTC timestamp**. Set `truncated: true` when older matching snapshots were omitted. | `100` |
 
 *Compatibility note:* Upstream API bodies commonly accept camelCase with snake_case fallback (`limitPerVideo` / `limit_per_video`, per `docs/http-api.md`). Using Pydantic `BaseModel` with `Field(alias=...)` keeps this clean with zero new dependency.
 
@@ -86,12 +88,13 @@ Matches upstream's existing batch-ID convention (`POST /api/inspect/videos`, `ap
   "videos": [
     {
       "videoId": "vid00000001",
+      "publishedAt": "2026-12-01T00:00:00+00:00",
       "points": [
         {
           "capturedAt": "2026-12-20T12:00:00.123456+00:00",
           "timestampSemantics": "batch_write_utc",
           "viewCount": 14200,
-          "likeCount": 610,
+          "likeCount": 0,
           "commentCount": null
         },
         {
@@ -99,6 +102,20 @@ Matches upstream's existing batch-ID convention (`POST /api/inspect/videos`, `ap
           "timestampSemantics": "batch_write_utc",
           "viewCount": 15850,
           "likeCount": 680,
+          "commentCount": null
+        }
+      ],
+      "truncated": false
+    },
+    {
+      "videoId": "vid00000002",
+      "publishedAt": null,
+      "points": [
+        {
+          "capturedAt": "2026-12-21T12:00:00.456789+00:00",
+          "timestampSemantics": "batch_write_utc",
+          "viewCount": null,
+          "likeCount": null,
           "commentCount": null
         }
       ],
@@ -112,15 +129,17 @@ Matches upstream's existing batch-ID convention (`POST /api/inspect/videos`, `ap
 
 | Field | Semantics |
 |---|---|
-| `videos` | One object per requested ID that has **at least one** snapshot matching the optional `since`/`until` window (or present in `videos` — recommend keying on snapshot presence so videos with 0 rows in `video_stats_history` appear in `missing`, OR documenting `missing` strictly as "no matching snapshot rows returned") |
-| `videos[].points` | Ordered strictly ascending by parsed UTC timestamp (`capturedAt` normalized to ISO-8601 UTC with explicit `+00:00` or `Z`) |
-| `videos[].points[].timestampSemantics` | `"batch_write_utc"` for rows written by `collecting.py`'s batch `now_iso()`, or `"unknown"` when a row's timestamp is missing/ambiguous or its write source cannot be confirmed |
-| `videos[].points[].viewCount` / `likeCount` / `commentCount` | Exact integer or `null` — **never** coerced with `or 0` |
-| `videos[].truncated` | `true` if more snapshots matched for that video beyond `limitPerVideo` |
-| `missing` | Requested IDs (deduplicated) with no returned rows |
-| `truncated` | Top-level `true` if **any** video in `videos` had `truncated: true` |
+| `videos` | One object per requested ID (deduplicated, preserving request order) that has **at least one** snapshot row in `video_stats_history` matching the optional `since`/`until` window. Rows are **not** dropped when `publishedAt` is `null` or when no row exists in `videos`. |
+| `videos[].videoId` | Requested video ID. |
+| `videos[].publishedAt` | Nullable raw publication timestamp normalized to ISO-8601 UTC (`+00:00`) when known and timezone-aware; `null` when missing, unparseable, lacking timezone offset, or when no matching `videos` row exists. Informational metadata only (e.g., for caller age-bucket context): **never** substituted for `capturedAt`, **never** replaced with `first_seen_at`, and **never** used to gate snapshot inclusion. |
+| `videos[].points` | Up to the **`limitPerVideo` most recent** matching snapshots (newest-first truncation), **returned sorted strictly ascending by parsed UTC timestamp** (`capturedAt` normalized to ISO-8601 UTC with explicit `+00:00`). |
+| `videos[].points[].timestampSemantics` | `"batch_write_utc"` for rows written by `collecting.py`'s batch `now_iso()`, or `"unknown"` when a row's timestamp is missing/ambiguous or its write source cannot be confirmed. |
+| `videos[].points[].viewCount` / `likeCount` / `commentCount` | Exact non-negative integer or `null`. **Missing vs. numeric zero contract:** SQL `NULL` (missing/omitted/hidden) MUST serialize as JSON `null` — **never** coerced with `or 0`. Numeric `0` (explicitly reported zero) MUST serialize as JSON `0` — **never** collapsed to `null`. *(Caveat: historical rows ingested before [UPSTREAM_ISSUE_VIEWCOUNT_NULL.md](UPSTREAM_ISSUE_VIEWCOUNT_NULL.md) is fixed may still contain write-side coerced `0`s; this read endpoint cannot retroactively distinguish those.)* |
+| `videos[].truncated` | `true` if more matching snapshots existed for that video and older snapshots were omitted by newest-first `limitPerVideo` truncation. |
+| `missing` | Requested IDs (deduplicated, preserving request order) with zero matching snapshot rows in `video_stats_history` for the requested window (does **not** indicate an error or database failure). |
+| `truncated` | Top-level `true` if **any** object in `videos` has `truncated: true`. |
 
-*(Explicit exclusions: no `expected`, no `baselineMedianViews`, no `ageHours`, no `marks`, no `title`, no `thumbnail`, no `description` — keeping the payload small and avoiding leaking 30-day text columns from `video_stats_history.{title,thumbnail}`.)*
+*(Explicit exclusions: no `expected`, no `baselineMedianViews`, no `ageHours`, no `marks`, no `title`, no `thumbnail`, no `description` — keeping the payload small and avoiding exposing 30-day text columns from `video_stats_history.{title,thumbnail}` or `videos`.)*
 
 ### Error behavior
 
@@ -156,21 +175,29 @@ CREATE INDEX IF NOT EXISTS idx_vsh_video ON video_stats_history(video_id, captur
 
 ### Recommended query pattern
 
-Use a single parameterized query with `ANY(%s)` (note: `connection.py` translates `?` → `%s`, or use `conn._conn.cursor()` with `%(ids)s` like `repositories.py:40-41`):
+Use parameterized queries with `ANY(%(ids)s)` via `conn._conn.cursor()` (same pattern as `repositories.py:40-41`):
 
 ```sql
 SELECT video_id, captured_at, view_count, like_count, comment_count
 FROM video_stats_history
 WHERE video_id = ANY(%(ids)s)
-ORDER BY video_id, captured_at ASC;
+ORDER BY video_id, captured_at DESC;
 ```
 
-Or, when bounded per-video inside SQL:
+Optional nullable `published_at` lookup (kept separate so orphan `video_stats_history` rows are never dropped and no `title`/`thumbnail`/`description` columns are read):
+
+```sql
+SELECT video_id, published_at
+FROM videos
+WHERE video_id = ANY(%(ids)s);
+```
+
+When bounding per-video inside SQL (only safe when all stored `captured_at` strings use canonical `+00:00` UTC; see pitfalls below — otherwise filter/sort/truncate in Python):
 
 ```sql
 WITH ranked AS (
     SELECT video_id, captured_at, view_count, like_count, comment_count,
-           ROW_NUMBER() OVER (PARTITION BY video_id ORDER BY captured_at ASC) AS rn
+           ROW_NUMBER() OVER (PARTITION BY video_id ORDER BY captured_at DESC) AS rn
     FROM video_stats_history
     WHERE video_id = ANY(%(ids)s)
       AND (%(since)s IS NULL OR captured_at >= %(since)s)
@@ -182,6 +209,8 @@ WHERE rn <= %(limit_plus_one)s
 ORDER BY video_id, captured_at ASC;
 ```
 
+*(Caller check: if a video returns more than `limitPerVideo` rows, set `truncated = true` and slice `rows_for_video[-limitPerVideo:]` to drop the extra oldest row while preserving ascending UTC order.)*
+
 ### Critical `TEXT` vs. `timestamptz` pitfalls (verify with `EXPLAIN ANALYZE` in upstream PR)
 
 1. **Do NOT wrap `captured_at` in `captured_at::timestamptz` inside `WHERE` without checking index usage and invalid rows:**
@@ -191,9 +220,9 @@ ORDER BY video_id, captured_at ASC;
    - Upstream writes `datetime.now(timezone.utc).isoformat()`, which always uses `+00:00`, e.g. `2026-12-20T12:00:00.123456+00:00`.
    - Mixed `Z` vs `+00:00` breaks plain `TEXT` ordering (`"2026-12-20T12:00:00Z" > "2026-12-20T12:00:00+00:00"` because ASCII `'Z'` (90) > `'+'` (43)).
    - Recommended approach for minimal schema impact:
-     - Fetch `limitPerVideo + 1` (or all rows within a modest 30-day retention window) using `WHERE video_id = ANY(%(ids)s)` — hits `idx_vsh_video` on `video_id` directly.
+     - Fetch matching rows using `WHERE video_id = ANY(%(ids)s)` — hits `idx_vsh_video` on `video_id` directly.
      - Parse each `captured_at` in Python with `datetime.fromisoformat(...)` requiring timezone-aware UTC (or converting offset-aware timestamps to UTC; marking unparseable/naive timestamps `timestampSemantics="unknown"`).
-     - Apply `since` / `until` filtering, strict UTC sorting, and `limitPerVideo` truncation in Python (setting `truncated=true` accurately).
+     - Apply `since` / `until` filtering, sort parsed points strictly ascending by UTC timestamp, apply **newest-first truncation** (`truncated = len(matching) > limitPerVideo`; keep `matching[-limitPerVideo:]` so retained points remain ordered **ascending UTC**), and preserve `NULL` vs `0` untouched.
    - *Optional longer-term improvement:* Add a `timestamptz` column or expression index only if `video_stats_history` grows into millions of rows beyond the 30-day retention window.
 
 ### Expected cost (at 500 videos × 30-day window)
@@ -216,7 +245,7 @@ With twice-daily or every-3-hour refreshes, 100 videos have ~1,000–8,000 rows 
 | **Token scope & RLS safe?** | Yes (goes through `session_guard` / RLS) | Must enforce read-only DB role separately | Yes |
 | **Effort & time to unblock** | Medium (upstream PR review cycle) | Low (if approved as interim bridge) | Zero, but operationally unsuitable |
 
-**Recommendation:** Pursue **Option A** as the permanent architecture. Only consider **Option B** as a strictly time-boxed, explicitly approved interim adapter if upstream review delays block Phase 3B-2, with a removal trigger tied to bumping the submodule commit containing Option A. Reject **Option C** for batch corpus reads (keep `GET /api/videos/trajectory` only for small ≤5-item single-video debugging if ever needed).
+**Decision (owner-approved D4):** **Option A is APPROVED as the permanent architecture.** Option B (direct read-only Postgres) is **not** approved (violates `AGENTS.md §4` HTTP boundary). Option C (`GET /api/videos/trajectory`) is **not** selected for batch corpus reads (keep it only for backward-compatible single-video reads / small ≤5-item debugging). See [PHASE_3B2_ARCHITECTURE_PLAN.md](PHASE_3B2_ARCHITECTURE_PLAN.md) for the full Phase 3B-2 design.
 
 ---
 
@@ -228,16 +257,19 @@ Once the upstream PR merges and the owner approves bumping the `upstream/youtube
 2. **HTTP client allowlist (`viraltrack/providers/youtube/client.py`):**
    - Keep `WRITE_ROUTES` strictly limited to quota-spending routes (`/api/collect/channel`, `/api/collect/niche`, `/api/refresh`).
    - Add a separate `READ_POST_ROUTES = frozenset({"/api/videos/history"})` (or use `GET` if upstream chooses `GET`), with normal read timeout (20s) and safe retry behavior for `503`/`429` (`Retry-After`).
-3. **Domain boundary (`viraltrack/domain/`):**
-   - Declare `Capability.CONTENT_HISTORY = "content_history"` in `viraltrack/domain/capabilities.py`.
-   - Map responses strictly into immutable `ObservationPoint` instances (`MetricKind.RAW`, `Exposure.ALLOWED`).
-   - Validate response keys against an allowlist; reject/drop any unexpected derived field.
-   - Enforce `UNKNOWN_ZERO_AMBIGUITY` whenever `viewCount == 0` until [UPSTREAM_ISSUE_VIEWCOUNT_NULL.md](UPSTREAM_ISSUE_VIEWCOUNT_NULL.md) is fixed upstream.
+3. **Domain boundary & `CONTENT_HISTORY` capability:**
+   - `Capability.CONTENT_HISTORY = "content_history"` is **already declared** in `viraltrack/domain/capabilities.py`, `viraltrack/providers/youtube/provider.py`, and `viraltrack/api/app.py` (Phase 3B-1). Once `POST /api/videos/history` is adopted, **update the capability note** to reflect batch read support (up to 100 IDs/call, newest-first truncation returned ascending UTC, nullable `publishedAt`, `null` vs. `0` preserved, 30-day default retention) — no new capability enum entry is needed.
+   - Map responses strictly into immutable `ObservationPoint` instances (`MetricKind.RAW`, `Exposure.ALLOWED`), keeping `OBSERVATION_METRICS = frozenset({"views"})` until `likeCount`/`commentCount` are explicitly approved for observation tracking.
+   - Validate response keys against an allowlist; reject/drop any unexpected derived or text field.
+   - Enforce `MISSING_METRIC` for `viewCount: null` (never `0`) and keep `UNKNOWN_ZERO_AMBIGUITY` for `viewCount: 0` until write-side coercion in [UPSTREAM_ISSUE_VIEWCOUNT_NULL.md](UPSTREAM_ISSUE_VIEWCOUNT_NULL.md) is fixed upstream.
    - Enforce 30-day retention window cutoff at read time (filtering out any expired points even before the retention sweep runs).
-   - Never fabricate `observed_at` from `published_at` or HTTP response clock.
-4. **Input & output hygiene:**
-   - Validate all video IDs against `^[A-Za-z0-9_-]{11}$` before sending.
-   - Treat upstream JSON as untrusted data (`AGENTS.md §6`): validate types, reject negative counts, reject naive timestamps, do not propagate raw error bodies containing secrets.
+   - Never fabricate `observed_at` from `publishedAt` or HTTP response clock.
+4. **Backward compatibility & initial ViralTrack API scope:**
+   - Upstream `GET /api/videos/trajectory` remains untouched for existing upstream callers and ViralTrack's existing single-video `GET /api/v1/content/{content_id}/observations`.
+   - ViralTrack Phase 3B-2 is **provider-only initially** (no public ViralTrack `POST` batch route; `CORSMiddleware` stays `GET`-only).
+5. **Input & output hygiene:**
+   - Validate all video IDs against `^[A-Za-z0-9_-]{11}$` before sending (in `REAL_PROVIDER_DATA` origin).
+   - Treat upstream JSON as untrusted data (`AGENTS.md §6`): validate types, reject negative counts, booleans, floats, and naive timestamps, and do not propagate raw error bodies containing secrets.
 
 ---
 
