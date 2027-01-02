@@ -1,13 +1,14 @@
 # ViralTrack — Phase 3B-2 Architecture Plan: Batch Historical Observation Engine
 
-> **Status:** FINALIZED ARCHITECTURE PLAN (DOCUMENTATION ONLY) — **Implementation is NOT yet authorized. No source-code change, no upstream PR or issue submission, no submodule edit, no database access, and no live YouTube API call has been performed.**
+> **Status:** PROVIDER-LEVEL IMPLEMENTATION COMPLETE (LOCAL / MOCK-VERIFIED) — **Upstream `POST /api/videos/history` PR still pending at pin `d872014`.** No submodule edit, no upstream PR submission, no public ViralTrack `POST` route, no CORS change, no database access, and no live YouTube API call has been performed. See [PHASE_3B2_IMPLEMENTATION_REPORT.md](PHASE_3B2_IMPLEMENTATION_REPORT.md) for the implemented module details.
 
 **Date:** 2027-01-02  
 **Branch:** `feat/ai-content-intelligence`  
 **Base HEAD verified before documentation edits:** `8c8076f64352d148c95aa5603be877db05ac0394` (`docs(phase-3): add implementation and QA sign-off reports`)  
 **Local tracking ref:** `origin/feat/ai-content-intelligence` at `8c8076f64352d148c95aa5603be877db05ac0394` *(live `git ls-remote` unverified in offline sandbox; `github.com` returned HTTP `403`)*  
 **Submodule pin:** `upstream/youtube-niche-finder` at `d87201454cd6210eb9a604fc663e2db61cefd2ca` (unchanged)  
-**Related upstream proposal:** [UPSTREAM_BATCH_READ_PROPOSAL.md](UPSTREAM_BATCH_READ_PROPOSAL.md) (draft, **not submitted**)
+**Related upstream proposal:** [UPSTREAM_BATCH_READ_PROPOSAL.md](UPSTREAM_BATCH_READ_PROPOSAL.md) (draft, **not submitted**; **not merged** at `d872014`)
+**Implementation report:** [PHASE_3B2_IMPLEMENTATION_REPORT.md](PHASE_3B2_IMPLEMENTATION_REPORT.md)
 
 ---
 
@@ -21,7 +22,7 @@
 | **4** | **CORS policy** | Keep current `GET`-only policy (`CORSMiddleware(allow_methods=["GET"])`). No `POST` CORS changes. |
 | **5** | **Architecture report** | Save this report as documentation-only at `docs/phase-3/PHASE_3B2_ARCHITECTURE_PLAN.md`. |
 
-**Explicitly NOT authorized:** Phase 3B-2 code implementation, upstream PR/issue submission, submodule pin bump, public `POST` batch API route, Opportunity Radar / Phase 3C integration, `vt_real` / Neon / production access, live YouTube calls, or changes to 30-day retention / restricted metric policies.
+**Explicitly NOT authorized:** Upstream PR/issue submission, submodule pin bump, public `POST` batch API route, CORS `POST` expansion, Opportunity Radar / Phase 3C integration, `vt_real` / Neon / production access, live YouTube calls, or changes to 30-day retention / restricted metric policies. *(Provider-level offline implementation has been completed locally and verified with mocks; see [PHASE_3B2_IMPLEMENTATION_REPORT.md](PHASE_3B2_IMPLEMENTATION_REPORT.md).)*
 
 ---
 
@@ -42,9 +43,9 @@
 
 ### 2.2 Upstream Ground Truth (`upstream/youtube-niche-finder` at `d872014`)
 
-- **Sole raw-snapshot route:** `GET /api/videos/trajectory` (`backend/interfaces/http/api.py:1219-1225`, `backend/application/trajectory.py:1-89`) is the only upstream HTTP endpoint returning per-video snapshot arrays. (`POST /api/inspect/videos` reads `video_stats_history` via `_history_map()` internally only to emit derived `vph24h`.)
+- **Sole raw-snapshot route:** `GET /api/videos/trajectory` (`backend/interfaces/http/api.py:1219-1226`, `backend/application/trajectory.py:1-89`) is the only upstream HTTP endpoint returning per-video snapshot arrays. (`POST /api/inspect/videos` reads `video_stats_history` via `_history_map()` internally only to emit derived `vph24h`.)
 - **Verified constraints:** `MAX_VIDEOS = 5`, omits `like_count`/`comment_count`, no time bounds or pagination, drops all snapshots when `videos.published_at` is missing/unparseable, reports orphan history rows without a `videos` row as `missing`, computes discarded `baselineMedianViews`/`expected`/`marks` on every call, orders `TEXT` `captured_at` lexicographically, writes batch DB-write UTC timestamps (`collecting.py:111, 509`), and coerces missing `viewCount` to `0` (`collecting.py:130, 514`).
-- **Rate limiter & auth:** Sliding 60s window at `RATE_LIMIT_PER_MINUTE=600` per IP or `user:{id}` (`api.py:121, 180-212`). `local_only_guard` (`api.py:479-498`) accepts `POST` with `Content-Type: application/json` or `X-NF-Client`. `session_guard` (`api.py:361-368`) requires `write` scope for non-safe methods unless upstream adds a `_READ_ONLY_POSTS` allowlist for `/api/videos/history`.
+- **Rate limiter & auth:** Sliding 60s window at `RATE_LIMIT_PER_MINUTE=600` per IP or `user:{id}` (`api.py:121, 179-212`). `local_only_guard` (`api.py:479-497`) accepts `POST` with `Content-Type: application/json` or `X-NF-Client`. `session_guard` (`api.py:361-368`, `370-376`) requires `write` scope for non-safe methods and blocks non-safe methods during admin read-only impersonation (`_VIEW_WRITES`, `api.py:274`) unless upstream adds a `_READ_ONLY_POSTS` allowlist (and updates `_VIEW_WRITES` or shares the allowlist) for `/api/videos/history`.
 
 ---
 
@@ -65,8 +66,9 @@ YouTubeProvider (viraltrack/providers/youtube/provider.py)
    |      - window_days in 1..max_observation_window_days() (30 by default)
    |      - limit_per_video in 1..OBSERVATIONS_MAX_LIMIT (500)
    |      - timezone-aware UTC `now` if supplied
-   |-- 2. Check bounded LRU ObservationCache (OrderedDict, max=2,000 entries):
-   |      - hit (TTL 600s, raw ObservationSeries + published_at, sufficient fetched_limit) -> ready
+   |-- 2. Check bounded LRU ObservationCache (viraltrack/providers/youtube/cache.py; max=2,000):
+   |      - key: (provider_id, origin_value, content_id, metric, window_days)
+   |      - hit (TTL 600s, raw ObservationSeries + published_at, sufficient fetched_limit) -> rebind_series_window()
    |      - negative hit (TTL 120s) -> missing[]
    |      - miss -> todo[]
    |-- 3. Check read-side 429 cooldown (_read_cooldown_until)
@@ -76,8 +78,9 @@ YouTubeProvider (viraltrack/providers/youtube/provider.py)
 FoundationClient.post_read() (viraltrack/providers/youtube/client.py)
    |-- Separate from quota-spending WRITE_ROUTES
    |-- Read timeout = timeout_seconds (20s/chunk; never 120s collect timeout)
-   |-- Max 1 retry on transient 503 / ConnectTimeout with short backoff (0.5s + jitter)
-   |-- No tight retry on 429; respects Retry-After via read cooldown
+   |-- Max 1 retry on HTTP 503 or httpx.ConnectTimeout ONLY (0.5s * (1 + jitter))
+   |-- No retry on ReadTimeout/WriteTimeout/PoolTimeout/TransportError/429/4xx/500/502
+   |-- Retry-After supports integer seconds + RFC 9110 HTTP-date (cap 3600s; malformed -> 30s default cooldown)
    v
 youtube-niche-finder HTTP API (local Postgres read-only; 0 YouTube quota; no ViralTrack DB access)
    |
@@ -137,10 +140,10 @@ def get_content_observations_batch(
 |---|---|
 | **1. Batch request/response contract** | `POST /api/videos/history` upstream (`ids`, optional `since`/`until`, `limitPerVideo` default `100` max `500`); returns `videos[].{videoId, publishedAt, points[].{capturedAt, timestampSemantics, viewCount, likeCount, commentCount}, truncated}`, `missing[]`, `truncated`. ViralTrack reads only `views` (`OBSERVATION_METRICS = frozenset({"views"})`). |
 | **2. Max IDs & per-video limits** | Upstream max **100 IDs/call** (matches `inspection.py:37`). Provider accepts up to **500 IDs** by chunking sequentially at 100 IDs/call (5 calls total for a 500-video corpus). `limitPerVideo` default **100**, max **500**, **newest-first truncation returned ascending UTC**. |
-| **3. Partial failures & missing videos** | Invalid input IDs fail closed (`ValueError`) *before* any HTTP call. Duplicate IDs deduplicated first-seen. Missing videos land in `missing[]` (not an error in batch mode). Partial chunk failures keep succeeded chunks, record failed chunk IDs with sanitized ViralTrack error codes (e.g., `"provider_timeout"`, `"provider_unavailable"`, `"rate_limited"`), and surface caveats in `notes`. Total outage (0 chunks succeeded and not all missing) raises the underlying `ProviderError`/`ProviderTimeout`/`RateLimited`. |
+| **3. Partial failures & missing videos** | Invalid input IDs fail closed (`ValueError`) *before* any HTTP call. Duplicate IDs deduplicated first-seen. Missing videos land in `missing[]` (not an error in batch mode). Contradictory entries appearing in both `videos[]` and `missing[]` are isolated in `failed` as `"invalid_response"` and not cached. Partial chunk failures keep succeeded chunks, record failed chunk IDs with sanitized ViralTrack error codes (`"provider_error"` for HTTP `503`/`500`, `"provider_unavailable"` for `TransportError`, `"provider_timeout"`, `"rate_limited"`, `"quota_exhausted"`, `"provider_auth_failed"`, `"provider_credentials_missing"`, `"invalid_response"`), and surface caveats in `notes`. Total outage (0 chunks succeeded and `not series_out`) raises the underlying `ProviderError`/`ProviderTimeout`/`RateLimited`. |
 | **4. Duplicates & conflicts** | Handled exclusively by `momentum_rules.clean_observations()` (`momentum-rules/0.1.0`): out-of-order UTC sort, exact agreeing dup collapse, conflicting dup exclusion (all disagreeing points dropped), anchored non-chaining keep-latest 1h burst buckets, zero-drop ambiguity preservation. Upstream `TEXT` mixed-offset timestamps (`Z` vs `+00:00`) are normalized to UTC before comparison. |
-| **5. Cache strategy, TTL & invalidation** | Replace unbounded raw-dict `self._observations` with thread-safe `collections.OrderedDict` LRU cache (max **2,000 entries**). Cache **mapped raw `(ObservationSeries, published_at, fetched_limit, truncated)`**, never raw upstream JSON dicts. Keyed by `(content_id, metric)`. TTL: **600 s** for hits, **120 s** for negative hits (`missing`). Refetch if requested `limit_per_video > fetched_limit` on a truncated entry. Read-time retention cutoff always enforced even on cache hit. Optional `invalidate_observations(ids=None)` hook; zero disk/DB persistence. |
-| **6. Timeout, retry & rate limiting** | `timeout_seconds=20` per chunk (never `collect_timeout_seconds=120`). Idempotent read retry: max **1 retry** (2 attempts) on transient `503` or `ConnectTimeout`/`TransportError` with `0.5 s` backoff + jitter. **Never** tight-retry `400`/`401`/`403`/`404`/`422`/`502`/`ReadTimeout`. On `429`, set shared `_read_cooldown_until` from `Retry-After` (default `30 s`), stop remaining chunks immediately, fail fast while cooling down. Sequential (`max_workers=1`) avoids burst pressure on upstream's 600 req/min limiter. |
+| **5. Cache strategy, TTL & invalidation** | Replace unbounded raw-dict `self._observations` with thread-safe `ObservationCache` in `viraltrack/providers/youtube/cache.py` (`collections.OrderedDict` LRU, max **2,000 entries**). Cache **mapped raw `(ObservationSeries, published_at, fetched_limit, truncated)`**, never raw upstream JSON dicts. **Implemented cache key:** `(provider_id, origin_value, content_id, metric, window_days)` (stricter than the initial `(content_id, metric)` sketch to prevent cross-provider, cross-origin, cross-metric, and cross-window leakage). Explicit caller-supplied `now` bypasses cache reads/writes in `get_content_observations_batch()` so historical replay windows never poison default reads. TTL: **600 s** for hits, **120 s** for negative hits (`missing`); transient errors are never cached. Refetch if requested `limit_per_video > fetched_limit` on a truncated entry (or `fetched_limit is None` / `required_limit is None` / `require_untruncated=True`, used by single-video reads). `rebind_series_window()` re-evaluates `EXPIRED` status and `retention_expires_at` at read time on every hit (and preserves `AMBIGUOUS_TIMESTAMP` points untouched). `invalidate_observations(content_ids=None)` hook; zero disk/DB persistence. |
+| **6. Timeout, retry & rate limiting** | `timeout_seconds=20` per chunk (never `collect_timeout_seconds=120`). Idempotent read retry: max **1 retry** (2 attempts) on **HTTP `503` and `httpx.ConnectTimeout` only**, with `0.5 s * (1 + jitter)` backoff (`jitter` clamped to `[0.0, 1.0]`). **`ReadTimeout`, `WriteTimeout`, `PoolTimeout`, generic `TransportError`, `429`, and `4xx`/`500`/`502` are NOT retried.** On `429`, set shared `_read_cooldown_until` from `Retry-After` (accepts integer seconds and RFC 9110 HTTP-date from header, plus integer/digit string `retryAfter` in JSON body; capped at `3600 s`; malformed/missing ignored → `30 s` default cooldown), stop remaining chunks immediately, and fail fast while cooling down. Sequential (`max_workers=1`) avoids burst pressure on upstream's 600 req/min limiter. |
 | **7. Timestamp semantics & `2026-08-24` break** | Every snapshot carries `TimestampSemantics.PROVIDER_WRITE_BATCH_UTC` (batch DB-write UTC, never YouTube read time). Naive/malformed timestamps become `AMBIGUOUS_TIMESTAMP` (`observed_at=None`). `VIEW_COUNT_CHANGE_AT = 2026-08-24T00:00:00Z` enforced per video in `clean_observations()`. |
 | **8. Response size & performance** | 100 videos × 80 pts (typical 30d): ~1.0 MB upstream JSON (~5–20 ms DB scan). 500 videos × 80 pts: ~5.0 MB total across 5 calls (0.83% of 600 req/min limiter; ~25–100 ms DB total). Worst-case dense 100 × 240 pts: ~3.0 MB upstream JSON. Eliminates `load_window()` and `video_changes` queries entirely. |
 | **9. Single-video API compatibility** | `GET /api/v1/content/{content_id}/observations` remains 100% unchanged (same route, params, schema, `404` on missing, `422` on invalid/restricted/window>30) and shares the improved LRU cache and UTC mapping helpers with batch reads. |
@@ -164,22 +167,24 @@ def get_content_observations_batch(
 
 ---
 
-## 6. File-Level Implementation Plan (NOT Authorized Yet)
+## 6. File-Level Implementation Map (Implemented Locally; Upstream PR Pending)
 
-### Stage 1 — Local Prerequisites & Upstream Coordination *(after explicit approval)*
-1. Submit updated [UPSTREAM_BATCH_READ_PROPOSAL.md](UPSTREAM_BATCH_READ_PROPOSAL.md) to `pandich93/youtube-niche-finder` *(external action — requires explicit owner authorization)*.
-2. Optional independent local hygiene slice (only if approved before upstream merge): replace unbounded raw-dict cache in `provider.py` with bounded LRU cache storing mapped raw series + add read-side `429` cooldown and single transient `503`/`ConnectTimeout` retry in `client.py`.
+> **Implementation note:** Provider-level code was implemented locally and verified against mocked HTTP responses. See [PHASE_3B2_IMPLEMENTATION_REPORT.md](PHASE_3B2_IMPLEMENTATION_REPORT.md) for the complete module-by-module summary, data-flow diagram, and pending upstream merge checklist.
 
-### Stage 2 — Option A Integration *(only after upstream PR merges & owner approves submodule pin bump)*
+### Stage 1 — Local Provider-Level Implementation *(COMPLETE — mock-verified)*
 
-| File | Planned Change |
+| File | Implemented Change |
 |---|---|
-| `viraltrack/providers/base.py` | Add `ObservationBatchResult` and `PlatformProvider.get_content_observations_batch()` (default raises `UnsupportedCapability(Capability.CONTENT_HISTORY)`). |
-| `viraltrack/providers/youtube/client.py` | Add `READ_POST_ROUTES = frozenset({"/api/videos/history"})` (kept strictly separate from quota-spending `WRITE_ROUTES`), `post_read()` with `timeout_seconds` (20s), and max-1 transient retry (`503`/`ConnectTimeout`). |
-| `viraltrack/providers/youtube/mapping.py` | Add `map_history_entry()` for `POST /api/videos/history` (`capturedAt`, `timestampSemantics`, `viewCount`, `truncated`, optional `publishedAt`); keep `map_video_observations()` intact for single-video compatibility (or route both once ready). |
-| `viraltrack/providers/youtube/provider.py` | Replace raw-dict `self._observations` with bounded LRU `_ObservationCache` (2,000 entries, 600s hit / 120s miss TTL); add `_read_cooldown_until`; implement `get_content_observations_batch()` (100 IDs/call sequential); update `CAPABILITIES[Capability.CONTENT_HISTORY]` note. |
-| `tests/test_observations_batch.py` *(new)* | Full offline synthetic test suite covering §7 acceptance criteria. |
-| `tests/fixtures/niche_finder/` *(new fixture)* | Synthetic `videos_history.json` matching merged upstream contract. |
+| [`viraltrack/providers/base.py`](../../viraltrack/providers/base.py) | Added `ObservationBatchResult` and `PlatformProvider.get_content_observations_batch()` (default raises `UnsupportedCapability(Capability.CONTENT_HISTORY)`). |
+| [`viraltrack/providers/__init__.py`](../../viraltrack/providers/__init__.py) | Re-exported `ObservationBatchResult`. |
+| [`viraltrack/providers/youtube/client.py`](../../viraltrack/providers/youtube/client.py) | Added `READ_POST_ROUTES = frozenset({"/api/videos/history"})` (kept strictly separate from quota-spending `WRITE_ROUTES`), `post_read()` with `timeout_seconds` (20s), max-1 retry on HTTP `503` and `httpx.ConnectTimeout` only (`0.5s * (1 + jitter)`), and `Retry-After` parsing (integer seconds + RFC 9110 HTTP-date, capped at `3600s`). |
+| [`viraltrack/providers/youtube/cache.py`](../../viraltrack/providers/youtube/cache.py) | Holds `ObservationCache`, `CachedObservation`, and `make_cache_key()` — thread-safe bounded LRU (`max=2,000`), keyed by `(provider_id, origin_value, content_id, metric, window_days)`, TTLs `600s` hit / `120s` miss, rejects raw dicts, no error-caching API, supports `invalidate()`. |
+| [`viraltrack/providers/youtube/mapping.py`](../../viraltrack/providers/youtube/mapping.py) | Added `rebind_series_window()`, `map_history_entry()`, `map_history_response()`, and shared `_build_observation_point()`; preserved `map_video_observations()` for single-video compatibility. |
+| [`viraltrack/providers/youtube/provider.py`](../../viraltrack/providers/youtube/provider.py) | Wired `ObservationCache`, added `_read_cooldown_until` (`30s` default cooldown), `_finalize_observation_series()` (calling `rebind_series_window()` + `clean_observations()`), `invalidate_observations()`, and `get_content_observations_batch()` (100 IDs/call sequential, up to 500 unique IDs); updated `CAPABILITIES[Capability.CONTENT_HISTORY]` note. |
+
+### Stage 2 — Upstream Coordination & Live Integration *(PENDING)*
+1. Submit updated [UPSTREAM_BATCH_READ_PROPOSAL.md](UPSTREAM_BATCH_READ_PROPOSAL.md) to `pandich93/youtube-niche-finder` *(external action — requires explicit owner authorization)*.
+2. After upstream merges `POST /api/videos/history`, bump `upstream/youtube-niche-finder` from `d87201454cd6210eb9a604fc663e2db61cefd2ca` *(requires explicit owner authorization)* and run live-contract verification.
 
 ### Explicitly Deferred (Out of Scope for Initial Phase 3B-2)
 - Public `POST /api/v1/content/observations/batch` route, `schemas.py` additions, OpenAPI / TS schema regen, and CORS changes.
@@ -196,7 +201,7 @@ def get_content_observations_batch(
 4. **Truncation semantics:** `truncated: true` from upstream surfaces in `result.truncated` and `notes`; newest-first selection verified by ensuring most recent snapshots are retained and ordered ascending UTC.
 5. **Missing vs numeric zero:** `viewCount: null` → `MISSING_METRIC` (`value=None`); `viewCount: 0` → `UNKNOWN_ZERO_AMBIGUITY` (`value=0`); positive-to-zero drop still blocks delta in `momentum-rules/0.1.0`.
 6. **Cache invariants:** Batch/single cache sharing (0 duplicate calls), 600s hit TTL vs 120s negative TTL, 2,000-entry LRU eviction, refetch when `limit_per_video > fetched_limit` on truncated entry, no derived/text JSON keys cached, clock advance past 30d expires cached points at read time.
-7. **Retry & `429` cooldown:** Transient `503` retries once and succeeds; persistent `503` stops after 2 attempts; `429` sets `_read_cooldown_until`, halts remaining chunks, and fails fast until cooldown ends. `400`/`404`/`422`/`ReadTimeout` never tight-retry.
+7. **Retry & `429` cooldown:** Transient HTTP `503` and `httpx.ConnectTimeout` retry once (`0.5s * (1 + jitter)`) and succeed; persistent `503` / `ConnectTimeout` stops after 2 attempts; `429` sets `_read_cooldown_until` (integer seconds + RFC 9110 HTTP-date, capped at `3600s`, malformed ignored → `30s` default cooldown), halts remaining chunks, and fails fast until cooldown ends. `ReadTimeout`, `WriteTimeout`, `PoolTimeout`, generic `TransportError`, `429`, and `4xx`/`500`/`502` are never retried.
 8. **Single-video compatibility & parity:** Existing `test_observations_and_momentum.py` unchanged and green; single-video and batch return identical `ObservationSeries` and `VideoMomentum` for identical synthetic input.
 9. **Static & policy checks:** `ruff check .` clean; 0 new runtime/dev dependencies; 0 live network/DB/quota usage; no banned keys or restricted metric text leaked.
 
@@ -237,16 +242,16 @@ No new runtime or development dependencies are proposed (**0 added**).
 | `collections.OrderedDict`, `threading`, `datetime`, `re`, `dataclasses`, `statistics` | Python ≥3.10 stdlib | PSF | **REUSE** | Covers LRU cache, locks, UTC parsing, models, medians. |
 | `httpx` | `>=0.27` (existing dep) | BSD-3-Clause | **REUSE** | Existing HTTP client + `MockTransport`. |
 | `viraltrack.intelligence.momentum` | Internal (`momentum-rules/0.1.0`) | Internal | **REUSE** | Reused verbatim for cleaning and delta computation. |
-| `viraltrack.api.ai.CorpusCache` pattern | Internal | Internal | **ADAPT** | Single-flight + `429` pause pattern adapted for `_ObservationCache`. |
+| `viraltrack.api.ai.CorpusCache` pattern | Internal | Internal | **ADAPT** | Bounded TTL + `429` pause pattern adapted for `ObservationCache` (`viraltrack/providers/youtube/cache.py`; note: `ObservationCache` uses a lock-protected LRU `OrderedDict` and does **not** perform single-flight request coalescing). |
 | `pandich93/youtube-niche-finder` | Pin `d872014` | MIT | **REUSE** (over HTTP) | Existing foundation; no replacement found in [OPEN_SOURCE_REUSE_AUDIT.md](OPEN_SOURCE_REUSE_AUDIT.md). |
 | `cachetools`, `diskcache`, `redis`, `tenacity`, `backoff` | — | MIT/Apache-2.0/BSD | **REJECT** | Unnecessary dependencies for a bounded in-memory LRU and single retry. |
 
 ---
 
-## 11. Remaining Decisions / Gates Before Implementation
+## 11. Remaining Decisions / Gates Before Live Integration
 
-1. **Upstream PR submission:** Explicit owner approval to open the `POST /api/videos/history` PR on `pandich93/youtube-niche-finder` (using the refined [UPSTREAM_BATCH_READ_PROPOSAL.md](UPSTREAM_BATCH_READ_PROPOSAL.md)).
+1. **Upstream PR submission:** Explicit owner approval to open the `POST /api/videos/history` PR on `pandich93/youtube-niche-finder` (using the refined [UPSTREAM_BATCH_READ_PROPOSAL.md](UPSTREAM_BATCH_READ_PROPOSAL.md), including `_VIEW_WRITES` / `_READ_ONLY_POSTS`, explicit `tzinfo` checks, and `NULL` vs `0` guards).
 2. **Submodule pin bump:** Explicit owner approval to bump `upstream/youtube-niche-finder` from `d87201454cd6210eb9a604fc663e2db61cefd2ca` after upstream merges.
-3. **Phase 3B-2 implementation start:** Explicit owner authorization to begin code changes (and whether to run the small local cache/cooldown hardening slice first before upstream merges).
-4. **Separate draft issues:** Decision on submitting [UPSTREAM_ISSUE_VIEWCOUNT_NULL.md](UPSTREAM_ISSUE_VIEWCOUNT_NULL.md) and [UPSTREAM_ISSUE_DESCRIPTION_METADATA.md](UPSTREAM_ISSUE_DESCRIPTION_METADATA.md).
-5. **Commit/push of finalized docs:** Explicit owner approval to commit and push these documentation changes.
+3. **Separate draft issues:** Decision on submitting [UPSTREAM_ISSUE_VIEWCOUNT_NULL.md](UPSTREAM_ISSUE_VIEWCOUNT_NULL.md) and [UPSTREAM_ISSUE_DESCRIPTION_METADATA.md](UPSTREAM_ISSUE_DESCRIPTION_METADATA.md).
+4. **Commit/push:** Explicit owner approval to commit and push the Phase 3B-2 provider-level implementation and updated documentation.
+5. **Public API / Phase 3C scope (deferred):** Any future public ViralTrack `POST` batch route, CORS expansion, or Opportunity Radar integration requires separate explicit approval.

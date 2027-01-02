@@ -1,9 +1,9 @@
 # Upstream Proposal: Read-Only Batch Video History Endpoint
 
-**Status:** Refined draft — **NO submodule edit made, NO PR submitted, NO database touched, NO live YouTube call made.**  
+**Status:** Refined draft — **NOT merged in `upstream/youtube-niche-finder` at `d872014`; NO submodule edit made, NO PR submitted, NO database touched, NO live YouTube call made.**
 **Target upstream repository:** `pandich93/youtube-niche-finder` (MIT)  
 **Pinned commit audited:** `d87201454cd6210eb9a604fc663e2db61cefd2ca` (2026-10-25, PR #47)  
-**ViralTrack decision context:** **D4 — Historical batch read architecture (Option A APPROVED by owner; external PR submission NOT yet authorized).** See [PHASE_3B2_ARCHITECTURE_PLAN.md](PHASE_3B2_ARCHITECTURE_PLAN.md), [REUSE_SECURITY_AND_ROADMAP.md](../phase-3ab/REUSE_SECURITY_AND_ROADMAP.md), and [HISTORICAL_OBSERVATION_ARCHITECTURE.md](../phase-3ab/HISTORICAL_OBSERVATION_ARCHITECTURE.md).
+**ViralTrack decision context:** **D4 — Historical batch read architecture (Option A APPROVED by owner; ViralTrack provider-level implementation is complete and mock-verified; external PR submission NOT yet authorized).** See [PHASE_3B2_ARCHITECTURE_PLAN.md](PHASE_3B2_ARCHITECTURE_PLAN.md), [PHASE_3B2_IMPLEMENTATION_REPORT.md](PHASE_3B2_IMPLEMENTATION_REPORT.md), [REUSE_SECURITY_AND_ROADMAP.md](../phase-3ab/REUSE_SECURITY_AND_ROADMAP.md), and [HISTORICAL_OBSERVATION_ARCHITECTURE.md](../phase-3ab/HISTORICAL_OBSERVATION_ARCHITECTURE.md).
 
 ---
 
@@ -18,16 +18,16 @@ Verified directly against `upstream/youtube-niche-finder` at `d87201454cd6210eb9
 | **Hard cap of 5 videos/request** | `backend/application/trajectory.py:14`, `29-30` | `MAX_VIDEOS = 5`; raises `ValueError("at most 5 videos at once")` (HTTP `400` in `api.py:1224-1225`) | Forces 100 HTTP calls to read a 500-video corpus |
 | **Omits `like_count` and `comment_count`** | `backend/application/trajectory.py:40` | Selects only `video_id, captured_at, view_count FROM video_stats_history` | Cannot inspect historical engagement counters even though `video_stats_history` already stores them (`schema.py:72-74`) |
 | **No time bounds or pagination** | `backend/application/trajectory.py:39-42` | No `since`, `until`, `LIMIT`, or cursor on `video_stats_history` | Unbounded response size as snapshot count grows |
-| **Silently drops points without `published_at`** | `backend/application/trajectory.py:61-66` | `if pub:` guards building `points`; rows with missing/unparseable `published_at` return `points: []` | Loses valid raw snapshots when publication date is absent or malformed |
+| **Silently drops points without `published_at`** | `backend/application/trajectory.py:63-66` | `if pub:` (line `63`) guards building `points`; rows with missing/unparseable `published_at` return `points: []` | Loses valid raw snapshots when publication date is absent or malformed |
 | **Mixes raw snapshots with derived analytics** | `backend/application/trajectory.py:51-54`, `68-75`, `86-88` | Calls `trends.load_window(period="all", ...)` to attach `baselineMedianViews` and `expected` (`base * M.maturity(d)`) | Violates ViralTrack's strict raw/derived boundary; forces wasted DB and compute work for every call |
 | **Lexicographic `TEXT` timestamp ordering** | `backend/application/trajectory.py:41`; `schema.py:71` | `captured_at TEXT` ordered with plain `ORDER BY captured_at` | Mixed offsets (e.g., `Z` vs `+00:00` vs non-UTC) or naive strings sort incorrectly |
 | **Batch DB-write timestamp semantics** | `backend/application/collecting.py:111`, `509` | `now = now or db.now_iso()` computed once per batch after the YouTube HTTP response returns | `captured_at` is batch write time (UTC), **not** per-item YouTube read time; API does not declare this explicitly |
 | **Missing `viewCount` coerced to `0`** | `backend/application/collecting.py:130`, `514` | `int(stt.get("viewCount", 0) or 0)` on write; `trajectory.py:64, 86` passes stored value through | Omitted `viewCount` is indistinguishable from real zero views (tracked separately in [UPSTREAM_ISSUE_VIEWCOUNT_NULL.md](UPSTREAM_ISSUE_VIEWCOUNT_NULL.md)) |
-| **Route location** | `backend/interfaces/http/api.py:1219-1225` | `GET /api/videos/trajectory?ids=...` | Only route in `api.py` returning per-video snapshot arrays |
+| **Route location** | `backend/interfaces/http/api.py:1219-1226` | `GET /api/videos/trajectory?ids=...` | Only route in `api.py` returning per-video snapshot arrays |
 
 ### Request cost for a 500-video corpus vs. the 600 req/min rate limiter
 
-The foundation's HTTP rate limiter (`backend/interfaces/http/api.py:121`, `180-212`) enforces a sliding 60-second window of **600 requests/minute** (`RATE_LIMIT_PER_MINUTE=600`) per client IP (or `user:{id}` in multi-user mode), returning HTTP `429` with a `Retry-After` header. Upstream's own comment (`api.py:116-119`) notes that the Chrome extension already generates ~120–200 req/min during scrolling.
+The foundation's HTTP rate limiter (`backend/interfaces/http/api.py:121`, `179-212`) enforces a sliding 60-second window of **600 requests/minute** (`RATE_LIMIT_PER_MINUTE=600`) per client IP (or `user:{id}` in multi-user mode), returning HTTP `429` with a `Retry-After` header. Upstream's own comment (`api.py:116-119`) notes that the Chrome extension already generates ~120–200 req/min during scrolling.
 
 | Metric | Current `GET /api/videos/trajectory` (`MAX_VIDEOS = 5`) | Proposed `POST /api/videos/history` (`MAX_BATCH_IDS = 100`) | Reduction |
 |---|---:|---:|---:|
@@ -46,12 +46,16 @@ The foundation's HTTP rate limiter (`backend/interfaces/http/api.py:121`, `180-2
 ### Route and method
 
 **Preferred:** `POST /api/videos/history`  
-Matches upstream's existing batch-ID convention (`POST /api/inspect/videos`, `api.py:2431-2436`, `MAX_BATCH_IDS = 100` in `inspection.py:37`) so up to 100 IDs travel cleanly in a JSON body without URL length limits.
+Matches upstream's existing batch-ID convention (`POST /api/inspect/videos`, `api.py:2431-2436`, `MAX_BATCH_IDS = 100` in `inspection.py:37`) so up to 100 IDs travel cleanly in a JSON body without URL length limits. **Do not copy** `inspect_videos()`'s silent slicing `[:MAX_BATCH_IDS]` (`backend/application/inspection.py:442`): `POST /api/videos/history` must return `400 Bad Request` when `len(unique_ids) > 100` instead of silently truncating the request list.
 
-> **Important upstream middleware note (token scopes & CSRF):**
-> 1. `local_only_guard` (`api.py:480-498`) accepts `POST` when `Content-Type: application/json` (or `X-NF-Client`) is present. No change needed.
-> 2. `session_guard` (`api.py:361-368`) currently checks `read` scope for `GET`/`HEAD`/`OPTIONS` and **`write` scope for all other methods**. Because `POST /api/videos/history` is strictly read-only and spends zero quota, the upstream PR should add a small `_READ_ONLY_POSTS = frozenset({"/api/videos/history"})` allowlist so read-only API tokens (`scopes=["read"]`) can call it without requiring `write` scope.
-> 3. *Alternative:* If upstream maintainers prefer preserving strict HTTP-method semantics for token scopes without an allowlist, `GET /api/videos/history?ids=id1,id2,...` (up to 100 × 11 chars ≈ 1.2 KB query string, well under typical 8 KB proxy limits) is an acceptable fallback.
+> **Important upstream middleware & implementation pitfalls (audit of `d872014`):**
+> 1. **`local_only_guard` (`api.py:479-497`):** Accepts `POST` when `Content-Type: application/json` (or `X-NF-Client`) is present. No change needed.
+> 2. **`session_guard` — token scopes (`api.py:361-368`):** Currently checks `read` scope for `GET`/`HEAD`/`OPTIONS` and **`write` scope for all other methods**. Because `POST /api/videos/history` is strictly read-only and spends zero quota, the upstream PR should add a small `_READ_ONLY_POSTS = frozenset({"/api/videos/history"})` allowlist so read-only API tokens (`scopes=["read"]`) can call it without requiring `write` scope.
+> 3. **`session_guard` — admin read-only impersonation (`api.py:370-376`, `_VIEW_WRITES` at `api.py:274`):** `session_guard` *also* blocks non-`GET`/`HEAD`/`OPTIONS` requests during admin read-only impersonation unless the path is listed in `_VIEW_WRITES` (`api.py:274`). Update `_VIEW_WRITES` or share the `_READ_ONLY_POSTS` allowlist so `POST /api/videos/history` does not return `403 ReadOnlyView`.
+> 4. **Naive timestamps in `periods.parse_utc()` (`backend/domain/periods.py:72-80`):** Upstream's helper silently attaches UTC (`d.replace(tzinfo=timezone.utc)`) to naive timestamps. `POST /api/videos/history` must check `tzinfo` explicitly (before or instead of calling `parse_utc()`) so naive `publishedAt` serializes as `null` and naive `capturedAt` gets `timestampSemantics: "unknown"`.
+> 5. **Do NOT copy `inspection.py:147`'s read-side `view_count or 0` coercion:** `_history_map()` (`backend/application/inspection.py:147`) coerces `r["view_count"]` with `r["view_count"] or 0`. `POST /api/videos/history` must serialize SQL `NULL` as JSON `null` and numeric `0` as JSON `0`.
+> 6. **No writer/source column on `video_stats_history`:** `video_stats_history` (`schema.py:69-77`) has no writer/source column to prove which code path inserted a row. When populating `timestampSemantics`, only emit `"batch_write_utc"` for rows attributable to `collecting.py`'s batch writer; emit `"unknown"` whenever timestamp parsing fails, lacks `tzinfo`, or write provenance cannot be confirmed (consider adding a nullable source column only if non-batch writers are introduced later).
+> 7. *Alternative:* If upstream maintainers prefer preserving strict HTTP-method semantics for token scopes and impersonation without an allowlist, `GET /api/videos/history?ids=id1,id2,...` (up to 100 × 11 chars ≈ 1.2 KB query string, well under typical 8 KB proxy limits) is an acceptable fallback.
 
 ### Guarantees
 
@@ -145,17 +149,17 @@ Matches upstream's existing batch-ID convention (`POST /api/inspect/videos`, `ap
 
 | Status | Condition | Body / Header |
 |---|---|---|
-| `400 Bad Request` | Missing/empty/non-list `ids`, `len(unique_ids) > 100`, invalid ID format, malformed/naive `since`/`until`, `until < since`, invalid `limitPerVideo` | `{"detail": "..."}` |
+| `400 Bad Request` | Missing/empty/non-list `ids`, `len(unique_ids) > 100` (must **not** silently slice `[:MAX_BATCH_IDS]` like `inspection.py:442`), invalid ID format, malformed/naive `since`/`until`, `until < since`, invalid `limitPerVideo` | `{"detail": "..."}` |
 | `401 Unauthorized` | Multi-user mode (`NF_MULTI_USER=1`) without valid session or bearer token | Existing `session_guard` response |
-| `403 Forbidden` | Missing JSON content-type and `X-NF-Client` (`local_only_guard`), or token lacks `read` scope | Existing guard response |
+| `403 Forbidden` | Missing JSON content-type and `X-NF-Client` (`local_only_guard`), token lacks `read` scope, or impersonation guard fires if path is missing from `_VIEW_WRITES` / `_READ_ONLY_POSTS` | Existing guard response |
 | `429 Too Many Requests` | Sliding 60s window (`RATE_LIMIT_PER_MINUTE`) exceeded | Existing `rate_limit` JSON + `Retry-After: <seconds>` |
-| `503 Service Unavailable` | Database connection/pool unavailable or transient operational error | Proposed `{"error": "DatabaseUnavailable", "detail": "..."}` (note: today `api.py:597-600` catches unhandled exceptions and returns `500`; catching `psycopg2.OperationalError` / `pool.PoolError` specifically for `503` improves retry semantics for clients) |
+| `503 Service Unavailable` | Database connection/pool unavailable or transient operational error | Proposed `{"error": "DatabaseUnavailable", "detail": "..."}` (note: today `api.py:596-600` catches unhandled exceptions and returns `500`; catching `psycopg2.OperationalError` / `pool.PoolError` specifically for `503` improves retry semantics for clients) |
 
 ---
 
 ## 3. Query Performance & Index Considerations (`TEXT` vs. `timestamptz`)
 
-Existing table and index (`backend/infrastructure/postgres/schema.py:69-78`, `139`):
+Existing table and index (`backend/infrastructure/postgres/schema.py:69-77`, `139`):
 
 ```sql
 CREATE TABLE IF NOT EXISTS video_stats_history (
@@ -221,8 +225,8 @@ ORDER BY video_id, captured_at ASC;
    - Mixed `Z` vs `+00:00` breaks plain `TEXT` ordering (`"2026-12-20T12:00:00Z" > "2026-12-20T12:00:00+00:00"` because ASCII `'Z'` (90) > `'+'` (43)).
    - Recommended approach for minimal schema impact:
      - Fetch matching rows using `WHERE video_id = ANY(%(ids)s)` — hits `idx_vsh_video` on `video_id` directly.
-     - Parse each `captured_at` in Python with `datetime.fromisoformat(...)` requiring timezone-aware UTC (or converting offset-aware timestamps to UTC; marking unparseable/naive timestamps `timestampSemantics="unknown"`).
-     - Apply `since` / `until` filtering, sort parsed points strictly ascending by UTC timestamp, apply **newest-first truncation** (`truncated = len(matching) > limitPerVideo`; keep `matching[-limitPerVideo:]` so retained points remain ordered **ascending UTC**), and preserve `NULL` vs `0` untouched.
+     - Parse each `captured_at` in Python with `datetime.fromisoformat(...)` **checking `tzinfo is not None` explicitly** (do **not** rely on `backend/domain/periods.py:72-80` `parse_utc()`, which silently attaches UTC to naive strings). Convert offset-aware timestamps to UTC; mark unparseable or naive timestamps `timestampSemantics="unknown"`.
+     - Apply `since` / `until` filtering, sort parsed points strictly ascending by UTC timestamp, apply **newest-first truncation** (`truncated = len(matching) > limitPerVideo`; keep `matching[-limitPerVideo:]` so retained points remain ordered **ascending UTC**), and preserve `NULL` vs `0` untouched (do **not** copy `inspection.py:147`'s `view_count or 0`).
    - *Optional longer-term improvement:* Add a `timestamptz` column or expression index only if `video_stats_history` grows into millions of rows beyond the 30-day retention window.
 
 ### Expected cost (at 500 videos × 30-day window)
@@ -242,7 +246,7 @@ With twice-daily or every-3-hour refreshes, 100 videos have ~1,000–8,000 rows 
 | **Preserves `like_count` / `comment_count` & `NULL`?** | Yes | Yes | **No** (omits likes/comments) |
 | **Avoids derived `expected` / `baselineMedianViews`?** | Yes (never computed) | Yes | **No** (computed every call, discarded by ViralTrack) |
 | **Works if `published_at` missing?** | Yes | Yes | **No** (drops all points!) |
-| **Token scope & RLS safe?** | Yes (goes through `session_guard` / RLS) | Must enforce read-only DB role separately | Yes |
+| **Token scope & RLS safe?** | Yes (goes through `session_guard` / RLS; requires `_READ_ONLY_POSTS` + `_VIEW_WRITES` allowlist) | Must enforce read-only DB role separately | Yes |
 | **Effort & time to unblock** | Medium (upstream PR review cycle) | Low (if approved as interim bridge) | Zero, but operationally unsuitable |
 
 **Decision (owner-approved D4):** **Option A is APPROVED as the permanent architecture.** Option B (direct read-only Postgres) is **not** approved (violates `AGENTS.md §4` HTTP boundary). Option C (`GET /api/videos/trajectory`) is **not** selected for batch corpus reads (keep it only for backward-compatible single-video reads / small ≤5-item debugging). See [PHASE_3B2_ARCHITECTURE_PLAN.md](PHASE_3B2_ARCHITECTURE_PLAN.md) for the full Phase 3B-2 design.
@@ -280,7 +284,7 @@ No new runtime dependency is needed for this proposal (upstream or ViralTrack):
 | Component | Version / Pin | License | Commercial Use | Maintenance / Notes |
 |---|---|---|---|---|
 | `pandich93/youtube-niche-finder` | `d87201454cd6210eb9a604fc663e2db61cefd2ca` | MIT (`LICENSE`, © 2026 Fozil Umarov) | Compatible | Actively maintained (commit dated 2026-10-25); already adopted |
-| `pydantic` | `2.13.5` (in upstream `backend/requirements.txt:161`) | MIT | Compatible | Already transitive dep of `fastapi==0.158.1` and `mcp==2.3.0`; actively maintained |
+| `pydantic` | `2.13.5` (in upstream `backend/requirements.txt:156`) | MIT | Compatible | Already transitive dep of `fastapi==0.158.1` and `mcp==2.3.0`; actively maintained |
 | `httpx` | `>=0.27` (ViralTrack `pyproject.toml:12`) / `0.28.1` (upstream) | BSD-3-Clause | Compatible | Already adopted HTTP client |
 | `psycopg2-binary` | `>=2.9` / `2.9.13` | LGPL-3.0 (+ exception) | Compatible unmodified | Already reviewed & accepted in `docs/phase-1/OPEN_SOURCE_ADOPTION_AUDIT.md` |
 | Python stdlib (`datetime`, `re`, `statistics`) | Python ≥ 3.10 | PSF | Compatible | Zero external dependency |

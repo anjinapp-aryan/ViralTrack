@@ -11,7 +11,8 @@ from __future__ import annotations
 
 import math
 import re
-from dataclasses import dataclass
+from collections.abc import Sequence
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 
 from viraltrack.domain import (
@@ -388,9 +389,187 @@ def map_channel_point(point: dict, ctx: MappingContext) -> tuple[datetime, tuple
     return captured, _raw(point, fields, raw_provenance(ctx, captured))
 
 
-# Allow-list for /api/videos/trajectory: derived fields (`expected`, `baselineMedianViews`, `marks`,
-# `ageHours`) and text fields (`title`, `channelTitle`) are intentionally discarded.
+# Allow-list for /api/videos/trajectory and /api/videos/history: derived fields (`expected`,
+# `baselineMedianViews`, `marks`, `ageHours`), unapproved metrics (`likeCount`, `commentCount`),
+# and text fields (`title`, `channelTitle`) are intentionally discarded.
 OBSERVATION_METRICS = frozenset({"views"})
+
+_BATCH_WRITE_NOTE = (
+    "Timestamps are the data source's batch database-write time in UTC, not the platform's internal "
+    "read time."
+)
+_UNKNOWN_SEMANTICS_NOTE = (
+    "Snapshot timestamp semantics are unknown; timestamps must not be treated as platform read times."
+)
+_ZERO_AMBIGUITY_NOTE = (
+    "Zero view counts carry ambiguity because the data source coerces an omitted viewCount to 0."
+)
+_ZERO_POINT_NOTE = "zero view count may reflect omitted viewCount coerced to 0 by the data source"
+_MISSING_POINT_NOTE = "view count missing in snapshot; kept as null"
+_INVALID_POINT_NOTE = "view count invalid in snapshot; kept as null"
+_MISSING_OR_INVALID_POINT_NOTE = "view count missing or invalid in snapshot; kept as null"
+_AMBIGUOUS_TIME_NOTE = "timestamp missing, malformed, or lacking timezone offset"
+
+
+def _validate_retention_window(retention_window_days: int) -> None:
+    if (isinstance(retention_window_days, bool)
+            or not isinstance(retention_window_days, int)
+            or retention_window_days < 1):
+        raise ValueError("retention_window_days must be a positive integer")
+
+
+def _utc_now(now: datetime | None, ctx: MappingContext) -> datetime:
+    ref = ctx.retrieved_at if now is None else now
+    if ref.tzinfo is None:
+        raise ValueError("now must be timezone-aware (UTC)")
+    return ref.astimezone(timezone.utc)
+
+
+def _build_observation_point(
+    content_id: str,
+    metric: str,
+    raw_time,
+    raw_value,
+    semantics: TimestampSemantics,
+    ctx: MappingContext,
+    retention_window_days: int,
+    cutoff: datetime,
+    note_override: str | None = None,
+) -> tuple[ObservationPoint, bool]:
+    """Build one validated `ObservationPoint` from raw snapshot fields.
+
+    Returns `(point, saw_zero)` where `saw_zero` is True only for an active (non-expired, timed)
+    point whose value is `0` (`UNKNOWN_ZERO_AMBIGUITY`).
+    """
+    parsed_t = parse_time(raw_time) if isinstance(raw_time, str) else None
+    raw_val = count(raw_value)
+    if parsed_t is None or parsed_t.tzinfo is None:
+        return (
+            ObservationPoint(
+                platform=Platform.YOUTUBE,
+                content_id=content_id,
+                metric_name=metric,
+                value=raw_val,
+                observed_at=None,
+                timestamp_semantics=TimestampSemantics.UNKNOWN,
+                source=RAW_SOURCE,
+                adapter=ADAPTER_ID,
+                origin=ctx.origin,
+                kind=MetricKind.RAW,
+                exposure=Exposure.ALLOWED,
+                status=ObservationStatus.AMBIGUOUS_TIMESTAMP,
+                retention_expires_at=None,
+                note=note_override if note_override is not None else _AMBIGUOUS_TIME_NOTE,
+            ),
+            False,
+        )
+
+    obs_utc = parsed_t.astimezone(timezone.utc)
+    expires_at = obs_utc + timedelta(days=retention_window_days)
+    saw_zero = False
+    note: str | None = None
+    if obs_utc < cutoff:
+        status = ObservationStatus.EXPIRED
+        note = f"older than the {retention_window_days}-day retention window"
+    elif raw_val is None:
+        status = ObservationStatus.MISSING_METRIC
+        note = _MISSING_POINT_NOTE if raw_value is None else _INVALID_POINT_NOTE
+    elif raw_val == 0:
+        saw_zero = True
+        status = ObservationStatus.UNKNOWN_ZERO_AMBIGUITY
+        note = _ZERO_POINT_NOTE
+    else:
+        status = ObservationStatus.OBSERVED
+
+    if note_override is not None:
+        note = note_override
+
+    return (
+        ObservationPoint(
+            platform=Platform.YOUTUBE,
+            content_id=content_id,
+            metric_name=metric,
+            value=raw_val,
+            observed_at=obs_utc,
+            timestamp_semantics=semantics,
+            source=RAW_SOURCE,
+            adapter=ADAPTER_ID,
+            origin=ctx.origin,
+            kind=MetricKind.RAW,
+            exposure=Exposure.ALLOWED,
+            status=status,
+            retention_expires_at=expires_at,
+            note=note,
+        ),
+        saw_zero,
+    )
+
+
+def rebind_series_window(
+    series: ObservationSeries,
+    *,
+    now: datetime,
+    retention_window_days: int,
+) -> ObservationSeries:
+    """Re-evaluate `EXPIRED` status and `retention_expires_at` on a cached `ObservationSeries`.
+
+    Preserves `AMBIGUOUS_TIMESTAMP` points untouched and keeps all original `series.notes`.
+    """
+    if now.tzinfo is None:
+        raise ValueError("now must be timezone-aware (UTC)")
+    _validate_retention_window(retention_window_days)
+    now_utc = now.astimezone(timezone.utc)
+    cutoff = now_utc - timedelta(days=retention_window_days)
+
+    rebound: list[ObservationPoint] = []
+    saw_zero = False
+    for p in series.points:
+        if p.status is ObservationStatus.AMBIGUOUS_TIMESTAMP or p.observed_at is None:
+            rebound.append(p)
+            continue
+
+        obs_utc = p.observed_at.astimezone(timezone.utc)
+        expires_at = obs_utc + timedelta(days=retention_window_days)
+        if obs_utc < cutoff:
+            status = ObservationStatus.EXPIRED
+            note: str | None = f"older than the {retention_window_days}-day retention window"
+        elif p.status is ObservationStatus.EXPIRED:
+            if p.value is None:
+                status = ObservationStatus.MISSING_METRIC
+                note = _MISSING_OR_INVALID_POINT_NOTE
+            elif p.value == 0:
+                status = ObservationStatus.UNKNOWN_ZERO_AMBIGUITY
+                note = _ZERO_POINT_NOTE
+                saw_zero = True
+            else:
+                status = ObservationStatus.OBSERVED
+                note = None
+        else:
+            status = p.status
+            note = p.note
+            if status is ObservationStatus.UNKNOWN_ZERO_AMBIGUITY:
+                saw_zero = True
+
+        rebound.append(replace(p, status=status, retention_expires_at=expires_at, note=note))
+
+    notes = list(series.notes)
+    if retention_window_days != series.retention_window_days:
+        rebind_note = f"Re-evaluated against the active {retention_window_days}-day retention window."
+        if rebind_note not in notes:
+            notes.append(rebind_note)
+    if saw_zero and _ZERO_AMBIGUITY_NOTE not in notes:
+        notes.append(_ZERO_AMBIGUITY_NOTE)
+
+    return ObservationSeries(
+        platform=series.platform,
+        content_id=series.content_id,
+        metric_name=series.metric_name,
+        origin=series.origin,
+        timestamp_semantics=series.timestamp_semantics,
+        retention_window_days=retention_window_days,
+        points=tuple(rebound),
+        notes=tuple(notes),
+    )
 
 
 def map_video_observations(
@@ -413,6 +592,8 @@ def map_video_observations(
     """
     if metric not in OBSERVATION_METRICS:
         raise ValueError(f"unsupported observation metric {metric!r}; only 'views' is permitted")
+    _validate_retention_window(retention_window_days)
+    now_utc = _utc_now(now, ctx)
     videos = body.get("videos")
     if not isinstance(videos, list):
         raise ProviderError(PROVIDER_ID, "trajectory response has no videos list")
@@ -432,7 +613,6 @@ def map_video_observations(
     if not isinstance(raw_points, list):
         raise ProviderError(PROVIDER_ID, "trajectory video entry has no points list")
 
-    now_utc = (now or ctx.retrieved_at).astimezone(timezone.utc)
     cutoff = now_utc - timedelta(days=retention_window_days)
     published_at = published_time(entry.get("publishedAt"))
 
@@ -441,75 +621,25 @@ def map_video_observations(
     for pt in raw_points:
         if not isinstance(pt, dict):
             continue
-        raw_t = pt.get("t")
-        parsed_t = parse_time(raw_t) if isinstance(raw_t, str) else None
-        if parsed_t is None or parsed_t.tzinfo is None:
-            raw_val = count(pt.get("views"))
-            points.append(
-                ObservationPoint(
-                    platform=Platform.YOUTUBE,
-                    content_id=content_id,
-                    metric_name=metric,
-                    value=raw_val,
-                    observed_at=None,
-                    timestamp_semantics=TimestampSemantics.UNKNOWN,
-                    source=RAW_SOURCE,
-                    adapter=ADAPTER_ID,
-                    origin=ctx.origin,
-                    kind=MetricKind.RAW,
-                    exposure=Exposure.ALLOWED,
-                    status=ObservationStatus.AMBIGUOUS_TIMESTAMP,
-                    retention_expires_at=None,
-                    note="timestamp missing, malformed, or lacking timezone offset",
-                )
-            )
-            continue
-
-        obs_utc = parsed_t.astimezone(timezone.utc)
-        expires_at = obs_utc + timedelta(days=retention_window_days)
-        raw_val = count(pt.get("views"))
-        note: str | None = None
-        if obs_utc < cutoff:
-            status = ObservationStatus.EXPIRED
-            note = f"older than the {retention_window_days}-day retention window"
-        elif raw_val is None:
-            status = ObservationStatus.MISSING_METRIC
-            note = "view count missing or invalid in snapshot; kept as null"
-        elif raw_val == 0:
-            saw_zero = True
-            status = ObservationStatus.UNKNOWN_ZERO_AMBIGUITY
-            note = "zero view count may reflect omitted viewCount coerced to 0 by the data source"
-        else:
-            status = ObservationStatus.OBSERVED
-
-        points.append(
-            ObservationPoint(
-                platform=Platform.YOUTUBE,
-                content_id=content_id,
-                metric_name=metric,
-                value=raw_val,
-                observed_at=obs_utc,
-                timestamp_semantics=TimestampSemantics.PROVIDER_WRITE_BATCH_UTC,
-                source=RAW_SOURCE,
-                adapter=ADAPTER_ID,
-                origin=ctx.origin,
-                kind=MetricKind.RAW,
-                exposure=Exposure.ALLOWED,
-                status=status,
-                retention_expires_at=expires_at,
-                note=note,
-            )
+        point, is_zero = _build_observation_point(
+            content_id,
+            metric,
+            pt.get("t"),
+            pt.get("views"),
+            TimestampSemantics.PROVIDER_WRITE_BATCH_UTC,
+            ctx,
+            retention_window_days,
+            cutoff,
         )
+        saw_zero = saw_zero or is_zero
+        points.append(point)
 
     notes: list[str] = [
-        "Timestamps are the data source's batch database-write time in UTC, not the platform's internal "
-        "read time.",
+        _BATCH_WRITE_NOTE,
         f"Snapshots are limited to the active {retention_window_days}-day retention window.",
     ]
     if saw_zero:
-        notes.append(
-            "Zero view counts carry ambiguity because the data source coerces an omitted viewCount to 0."
-        )
+        notes.append(_ZERO_AMBIGUITY_NOTE)
     series = ObservationSeries(
         platform=Platform.YOUTUBE,
         content_id=content_id,
@@ -521,3 +651,235 @@ def map_video_observations(
         notes=tuple(notes),
     )
     return series, published_at
+
+
+def map_history_entry(
+    entry: dict,
+    content_id: str,
+    ctx: MappingContext,
+    *,
+    metric: str = "views",
+    retention_window_days: int = 30,
+    now: datetime | None = None,
+) -> tuple[ObservationSeries, datetime | None, bool]:
+    """Map one `videos[]` entry from `POST /api/videos/history` using a strict allow-list.
+
+    Top-level keys read: `videoId`, `publishedAt`, `points`, `truncated`.
+    Point keys read: `capturedAt`, `timestampSemantics`, `viewCount`.
+    All other fields (including `likeCount`, `commentCount`, derived metrics, and text) are ignored.
+    Returns `(series, published_at, truncated)`.
+    """
+    if metric not in OBSERVATION_METRICS:
+        raise ValueError(f"unsupported observation metric {metric!r}; only 'views' is permitted")
+    _validate_retention_window(retention_window_days)
+    now_utc = _utc_now(now, ctx)
+    if not isinstance(entry, dict):
+        raise ProviderError(PROVIDER_ID, f"history video entry must be an object, got {type(entry).__name__}")
+    if not isinstance(content_id, str) or not content_id:
+        raise ProviderError(PROVIDER_ID, "history video content_id must be non-empty text")
+    if entry.get("videoId") != content_id:
+        raise ProviderError(PROVIDER_ID, "history video entry videoId does not match requested content_id")
+    if ctx.origin is DataOrigin.REAL_PROVIDER_DATA and not _VIDEO_ID.fullmatch(content_id):
+        raise ProviderError(PROVIDER_ID, f"{content_id!r} is not a YouTube video id")
+    raw_points = entry.get("points")
+    if not isinstance(raw_points, list):
+        raise ProviderError(PROVIDER_ID, "history video entry has no points list")
+    raw_truncated = entry.get("truncated", False)
+    if raw_truncated is not None and not isinstance(raw_truncated, bool):
+        raise ProviderError(PROVIDER_ID, "history video entry truncated field must be a boolean or null")
+    truncated = bool(raw_truncated) if raw_truncated is not None else False
+
+    cutoff = now_utc - timedelta(days=retention_window_days)
+    published_at = published_time(entry.get("publishedAt"))
+
+    timed_points: list[ObservationPoint] = []
+    untimed_points: list[ObservationPoint] = []
+    saw_zero = False
+    skipped_points = 0
+    for pt in raw_points:
+        if not isinstance(pt, dict):
+            skipped_points += 1
+            continue
+        raw_sem = pt.get("timestampSemantics")
+        semantics = (
+            TimestampSemantics.PROVIDER_WRITE_BATCH_UTC
+            if isinstance(raw_sem, str) and raw_sem == "batch_write_utc"
+            else TimestampSemantics.UNKNOWN
+        )
+        point, is_zero = _build_observation_point(
+            content_id,
+            metric,
+            pt.get("capturedAt"),
+            pt.get("viewCount"),
+            semantics,
+            ctx,
+            retention_window_days,
+            cutoff,
+        )
+        saw_zero = saw_zero or is_zero
+        if point.observed_at is not None:
+            timed_points.append(point)
+        else:
+            untimed_points.append(point)
+
+    # Timsort is stable: equal timestamps retain relative order so conflicts remain visible.
+    timed_points.sort(key=lambda p: p.observed_at)  # type: ignore[arg-type,return-value]
+    ordered_points = tuple(timed_points + untimed_points)
+
+    series_semantics = (
+        TimestampSemantics.PROVIDER_WRITE_BATCH_UTC
+        if any(
+            p.timestamp_semantics is TimestampSemantics.PROVIDER_WRITE_BATCH_UTC
+            for p in timed_points
+        )
+        else TimestampSemantics.UNKNOWN
+    )
+
+    notes: list[str] = []
+    if series_semantics is TimestampSemantics.PROVIDER_WRITE_BATCH_UTC:
+        notes.append(_BATCH_WRITE_NOTE)
+    elif ordered_points and all(
+        p.timestamp_semantics is TimestampSemantics.UNKNOWN for p in ordered_points
+    ):
+        notes.append(_UNKNOWN_SEMANTICS_NOTE)
+    notes.append(f"Snapshots are limited to the active {retention_window_days}-day retention window.")
+    if saw_zero:
+        notes.append(_ZERO_AMBIGUITY_NOTE)
+    if truncated:
+        notes.append("History response was truncated by the data source; earlier snapshots may be omitted.")
+    if skipped_points:
+        notes.append(
+            f"{skipped_points} malformed snapshot entr{'y' if skipped_points == 1 else 'ies'} ignored"
+        )
+
+    series = ObservationSeries(
+        platform=Platform.YOUTUBE,
+        content_id=content_id,
+        metric_name=metric,
+        origin=ctx.origin,
+        timestamp_semantics=series_semantics,
+        retention_window_days=retention_window_days,
+        points=ordered_points,
+        notes=tuple(notes),
+    )
+    return series, published_at, truncated
+
+
+def map_history_response(
+    body: dict,
+    requested_ids: Sequence[str],
+    ctx: MappingContext,
+    *,
+    metric: str = "views",
+    retention_window_days: int = 30,
+    now: datetime | None = None,
+) -> tuple[
+    dict[str, tuple[ObservationSeries, datetime | None, bool]],
+    list[str],
+    dict[str, str],
+    list[str],
+]:
+    """Map a full `POST /api/videos/history` response for a batch of requested content IDs.
+
+    Returns `(mapped, missing, failed, notes)` where:
+    - `mapped`: `{content_id: (series, published_at, truncated)}` for valid requested entries.
+    - `missing`: deduplicated `requested_ids` (in first-seen order) neither mapped nor failed.
+    - `failed`: `{content_id: "invalid_response"}` for requested entries failing validation.
+    - `notes`: sanitized batch-level notes (never leaking unexpected IDs or raw payloads).
+    """
+    if metric not in OBSERVATION_METRICS:
+        raise ValueError(f"unsupported observation metric {metric!r}; only 'views' is permitted")
+    _validate_retention_window(retention_window_days)
+    now_utc = _utc_now(now, ctx)
+    if not isinstance(body, dict) or not isinstance(body.get("videos"), list):
+        raise ProviderError(PROVIDER_ID, "history response has no videos list")
+
+    ordered_ids = list(dict.fromkeys(requested_ids))
+    requested_set = set(ordered_ids)
+
+    notes: list[str] = []
+    raw_missing = body.get("missing")
+    reported_missing: set[str] = set()
+    if raw_missing is not None:
+        if not isinstance(raw_missing, list):
+            notes.append("history response missing field was malformed and ignored")
+        else:
+            malformed_missing = 0
+            unexpected_missing = 0
+            for item in raw_missing:
+                if not isinstance(item, str) or not item:
+                    malformed_missing += 1
+                elif item not in requested_set:
+                    unexpected_missing += 1
+                else:
+                    reported_missing.add(item)
+            if malformed_missing:
+                noun = "entry" if malformed_missing == 1 else "entries"
+                notes.append(f"{malformed_missing} malformed missing {noun} ignored")
+            if unexpected_missing:
+                notes.append(
+                    f"ignored {unexpected_missing} unexpected video id(s) in batch missing list"
+                )
+
+    mapped: dict[str, tuple[ObservationSeries, datetime | None, bool]] = {}
+    failed: dict[str, str] = {}
+    seen_ids: set[str] = set()
+    malformed_count = 0
+    unexpected_count = 0
+    duplicate_count = 0
+    any_video_truncated = False
+
+    for entry in body["videos"]:
+        if not isinstance(entry, dict):
+            malformed_count += 1
+            continue
+        vid = entry.get("videoId")
+        if not isinstance(vid, str) or not vid:
+            malformed_count += 1
+            continue
+        if vid not in requested_set:
+            unexpected_count += 1
+            continue
+        if vid in seen_ids:
+            duplicate_count += 1
+            continue
+        if vid in reported_missing:
+            seen_ids.add(vid)
+            failed[vid] = "invalid_response"
+            notes.append("batch response listed a video id in both videos and missing")
+            continue
+        seen_ids.add(vid)
+        try:
+            series, published_at, truncated = map_history_entry(
+                entry,
+                vid,
+                ctx,
+                metric=metric,
+                retention_window_days=retention_window_days,
+                now=now_utc,
+            )
+        except ProviderError:
+            failed[vid] = "invalid_response"
+            continue
+        if truncated:
+            any_video_truncated = True
+        mapped[vid] = (series, published_at, truncated)
+
+    if body.get("truncated") is True and not any_video_truncated:
+        notes.append("history response was marked truncated by the data source")
+    if unexpected_count:
+        notes.append(
+            f"{unexpected_count} unexpected video entr{'y' if unexpected_count == 1 else 'ies'} ignored"
+        )
+    if duplicate_count:
+        notes.append(
+            f"{duplicate_count} duplicate videoId entr{'y' if duplicate_count == 1 else 'ies'} ignored; "
+            "kept first occurrence"
+        )
+    if malformed_count:
+        notes.append(
+            f"{malformed_count} malformed video entr{'y' if malformed_count == 1 else 'ies'} ignored"
+        )
+
+    missing = [cid for cid in ordered_ids if cid not in mapped and cid not in failed]
+    return mapped, missing, failed, notes

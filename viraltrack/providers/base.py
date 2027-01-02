@@ -7,7 +7,7 @@ can never be mistaken for an empty result.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -90,6 +90,22 @@ class IngestionResult:
     applied_since: datetime | None = None
 
 
+@dataclass(frozen=True)
+class ObservationBatchResult:
+    """Result of a batch raw-metric observation read across multiple content items.
+
+    Preserves requested identity and per-video outcomes without corrupting sibling
+    results when individual items are missing or fail. Error codes in `failed` are
+    sanitized ViralTrack codes only (never raw upstream error bodies).
+    """
+    series: dict[str, ObservationSeries]
+    missing: tuple[str, ...] = ()
+    failed: dict[str, str] = field(default_factory=dict)
+    truncated: tuple[str, ...] = ()
+    published_at: dict[str, datetime | None] = field(default_factory=dict)
+    notes: tuple[str, ...] = ()
+
+
 class PlatformProvider(ABC):
     provider_id: str
     platform: Platform
@@ -119,6 +135,18 @@ class PlatformProvider(ABC):
     def get_content_observations(self, content_id: str, *, metric: str = "views",
                                  window_days: int = 30, limit: int = 100) -> ObservationSeries:
         """Stored raw metric snapshots for one content item. Read-only; never calls the platform."""
+        self._unsupported(Capability.CONTENT_HISTORY)
+
+    def get_content_observations_batch(
+        self,
+        content_ids: Sequence[str],
+        *,
+        metric: str = "views",
+        window_days: int = 30,
+        limit_per_video: int = 100,
+        now: datetime | None = None,
+    ) -> ObservationBatchResult:
+        """Stored raw metric snapshots for multiple content items. Read-only; zero quota."""
         self._unsupported(Capability.CONTENT_HISTORY)
 
     def get_creator_content(self, creator_id: str, period: str = "all", limit: int = 24) -> ContentPage:

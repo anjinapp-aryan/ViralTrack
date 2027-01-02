@@ -176,7 +176,7 @@ def clean_observations(
             ambiguous += 1
             continue
         obs_utc = obs_t.astimezone(timezone.utc)
-        if obs_utc < cutoff or (p.retention_expires_at is not None and p.retention_expires_at <= now_utc):
+        if obs_utc < cutoff or (p.retention_expires_at is not None and p.retention_expires_at < now_utc):
             expired += 1
             continue
         if p.status in (ObservationStatus.MISSING_METRIC, ObservationStatus.UNAVAILABLE) or p.value is None:

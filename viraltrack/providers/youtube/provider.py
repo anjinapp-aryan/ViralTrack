@@ -1,10 +1,13 @@
 """YouTube provider: adapter over the niche-finder foundation."""
 from __future__ import annotations
 
+import math
+import random
 import re
 import threading
 import time
 import unicodedata
+from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
@@ -27,8 +30,11 @@ from viraltrack.domain import (
     ObservationSeries,
     Platform,
     PlatformCapabilities,
+    ProviderAuthFailed,
     ProviderCredentialsMissing,
     ProviderError,
+    ProviderTimeout,
+    ProviderUnavailable,
     QuotaExhausted,
     RateLimited,
     RestrictedMetric,
@@ -40,12 +46,24 @@ from viraltrack.providers.base import (
     CreatorSnapshot,
     DiscoveryQuery,
     IngestionResult,
+    ObservationBatchResult,
     PlatformProvider,
     QuotaStatus,
     SearchQuery,
 )
 from viraltrack.providers.youtube import ingestion, mapping
-from viraltrack.providers.youtube.client import PROVIDER_ID, FoundationClient
+from viraltrack.providers.youtube.cache import (
+    OBSERVATIONS_CACHE_MAX_ENTRIES,
+    OBSERVATIONS_MISS_TTL_SECONDS,
+    OBSERVATIONS_TTL_SECONDS,
+    ObservationCache,
+    make_cache_key,
+)
+from viraltrack.providers.youtube.client import (
+    PROVIDER_ID,
+    READ_RETRY_BACKOFF_SECONDS,
+    FoundationClient,
+)
 from viraltrack.providers.youtube.metric_policy import youtube_metric_policy
 
 # A period: `all`, or a whole number of hours or days from 1 to 9999, lowercase, no leading zero. The
@@ -93,8 +111,10 @@ CREATOR_CONTENT_WINDOW = 200
 SIGNALS_TTL_SECONDS = 600
 SIGNALS_WORKERS = 8
 SIGNALS_MAX_TAGS = 100
-OBSERVATIONS_TTL_SECONDS = 600
 OBSERVATIONS_MAX_LIMIT = 500
+OBSERVATIONS_BATCH_MAX_CHUNK = 100
+OBSERVATIONS_BATCH_MAX_IDS = 500
+READ_COOLDOWN_DEFAULT_SECONDS = 30
 _VIDEO_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
 _MARKET_NICHE = re.compile(r"^vt-market-[a-z]{2}-[\w-]{1,64}$", re.UNICODE)
 _LIVE = frozenset({"live", "upcoming", "none"})
@@ -119,11 +139,12 @@ CAPABILITIES = PlatformCapabilities({
     Capability.CREATOR_HISTORY: CapabilityInfo(
         True, "Stored channel snapshots; limited by the retention policy"),
     Capability.CONTENT_HISTORY: CapabilityInfo(
-        True, "Stored raw view snapshots for a video (niche-finder GET /api/videos/trajectory, up to 5 "
-              "IDs per upstream call; ViralTrack queries one video per request). Timestamps are batch "
-              "DB-write UTC times, omitted viewCount may be coerced to 0 upstream, and derived fields "
-              "(expected curve, baseline median) are discarded; limited by the 30-day default retention "
-              "policy"),
+        True, "Stored raw view snapshots for a video: single-video reads use niche-finder "
+              "GET /api/videos/trajectory, and provider-level batch reads target the approved "
+              "POST /api/videos/history contract (up to 100 IDs/request, chunked up to 500 IDs; "
+              "pending upstream merge in pandich93/youtube-niche-finder). Timestamps are batch "
+              "DB-write UTC times, omitted viewCount may be coerced to 0 upstream, derived fields "
+              "are discarded, and reads are limited by the 30-day default retention policy"),
     Capability.GLOBAL_TRENDING: CapabilityInfo(
         False, "chart=mostPopular covers only Music, Movies and Gaming since 2025-07-21; "
                "YouTube offers no general trending feed"),
@@ -225,20 +246,43 @@ class YouTubeProvider(PlatformProvider):
     provider_id = PROVIDER_ID
     platform = Platform.YOUTUBE
 
-    def __init__(self, settings: YouTubeProviderSettings, http_client=None,
-                 clock=lambda: datetime.now(timezone.utc)):
-        self._client = FoundationClient(settings.base_url, settings.api_token,
-                                        settings.timeout_seconds, http_client=http_client,
-                                        collect_timeout_seconds=settings.ingestion.collect_timeout_seconds)
+    def __init__(
+        self,
+        settings: YouTubeProviderSettings,
+        http_client=None,
+        clock=lambda: datetime.now(timezone.utc),
+        *,
+        monotonic: Callable[[], float] = time.monotonic,
+        sleep: Callable[[float], None] = time.sleep,
+        jitter: Callable[[], float] = random.random,
+        retry_backoff_seconds: float = READ_RETRY_BACKOFF_SECONDS,
+    ):
+        self._client = FoundationClient(
+            settings.base_url,
+            settings.api_token,
+            settings.timeout_seconds,
+            http_client=http_client,
+            collect_timeout_seconds=settings.ingestion.collect_timeout_seconds,
+            sleep=sleep,
+            jitter=jitter,
+            clock=clock,
+            retry_backoff_seconds=retry_backoff_seconds,
+        )
         self._clock = clock
         self._origin = mapping.ORIGINS[settings.data_origin]
         self.metric_policy = youtube_metric_policy(settings.approvals)
         self._ingestion = settings.ingestion
         self._cooldown_until: datetime | None = None
+        self._read_cooldown_until: datetime | None = None
+        self._read_cooldown_lock = threading.Lock()
         self._signals: dict[str, tuple[float, ContentSignals]] = {}
         self._signals_lock = threading.Lock()
-        self._observations: dict[tuple[str, str], tuple[float, dict]] = {}
-        self._observations_lock = threading.Lock()
+        self._observations_cache = ObservationCache(
+            max_entries=OBSERVATIONS_CACHE_MAX_ENTRIES,
+            hit_ttl_seconds=OBSERVATIONS_TTL_SECONDS,
+            miss_ttl_seconds=OBSERVATIONS_MISS_TTL_SECONDS,
+            monotonic=monotonic,
+        )
 
     def capabilities(self) -> PlatformCapabilities:
         return CAPABILITIES
@@ -454,6 +498,121 @@ class YouTubeProvider(PlatformProvider):
             return YOUTUBE_AMENDMENT_STATS_DAYS
         return YOUTUBE_DEFAULT_DAYS
 
+    def invalidate_observations(self, content_ids: Sequence[str] | None = None) -> int:
+        """Evict cached historical observations for specific content IDs, or all entries."""
+        return self._observations_cache.invalidate(content_ids)
+
+    def _validate_content_id(self, content_id: str) -> str:
+        if not isinstance(content_id, str) or not content_id.strip() or "," in content_id:
+            raise ValueError("content_id must be a single non-empty id without commas")
+        _path_id(content_id)  # reject dot segments, control chars, oversized ids
+        if self._origin is DataOrigin.REAL_PROVIDER_DATA and not _VIDEO_ID.fullmatch(content_id):
+            raise ValueError(f"{content_id!r} is not a valid YouTube video id")
+        return content_id
+
+    def _validate_observation_params(
+        self,
+        *,
+        metric: str,
+        window_days: int,
+        limit: int | None,
+        now: datetime | None,
+    ) -> datetime:
+        if metric not in mapping.OBSERVATION_METRICS:
+            # Check policy to produce the clearest error for restricted names.
+            if metric in self.metric_policy.rules:
+                self.metric_policy.require(metric)
+            raise ValueError(f"unsupported observation metric {metric!r}; only 'views' is permitted")
+        max_window = self.max_observation_window_days()
+        if (
+            isinstance(window_days, bool)
+            or not isinstance(window_days, int)
+            or not 1 <= window_days <= max_window
+        ):
+            raise ValueError(f"window_days must be between 1 and {max_window}, got {window_days!r}")
+        if limit is not None and (
+            isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= OBSERVATIONS_MAX_LIMIT
+        ):
+            raise ValueError(f"limit must be between 1 and {OBSERVATIONS_MAX_LIMIT}, got {limit!r}")
+        if now is not None:
+            if now.tzinfo is None:
+                raise ValueError("now must be timezone-aware (UTC)")
+            return now.astimezone(timezone.utc)
+        retrieved = self._clock()
+        if retrieved.tzinfo is None:
+            raise ValueError("now must be timezone-aware (UTC)")
+        return retrieved.astimezone(timezone.utc)
+
+    def _check_read_cooldown(self) -> None:
+        with self._read_cooldown_lock:
+            until = self._read_cooldown_until
+            if until is None:
+                return
+            now = self._clock()
+            if now.tzinfo is None:
+                return
+            now_utc = now.astimezone(timezone.utc)
+            if now_utc >= until:
+                self._read_cooldown_until = None
+                return
+            wait = max(1, math.ceil((until - now_utc).total_seconds()))
+        raise RateLimited(
+            PROVIDER_ID,
+            "the foundation asked to wait; read cooldown still active",
+            429,
+            retry_after=wait,
+        )
+
+    def _record_read_cooldown(self, exc: RateLimited) -> None:
+        seconds = exc.retry_after if exc.retry_after is not None else READ_COOLDOWN_DEFAULT_SECONDS
+        if seconds <= 0:
+            return
+        now = self._clock()
+        if now.tzinfo is None:
+            return
+        until = now.astimezone(timezone.utc) + timedelta(seconds=seconds)
+        with self._read_cooldown_lock:
+            if self._read_cooldown_until is None or until > self._read_cooldown_until:
+                self._read_cooldown_until = until
+
+    def _finalize_observation_series(
+        self,
+        series: ObservationSeries,
+        *,
+        effective_now: datetime,
+        window_days: int,
+        limit: int | None,
+    ) -> tuple[ObservationSeries, bool]:
+        rebound = mapping.rebind_series_window(
+            series, now=effective_now, retention_window_days=window_days
+        )
+        if limit is None:
+            return rebound, False
+        cleaned = momentum_rules.clean_observations(
+            rebound.points,
+            now=effective_now,
+            retention_window_days=window_days,
+            expected_origin=rebound.origin,
+        )
+        notes = (*rebound.notes, *cleaned.caveats)
+        pts = cleaned.points
+        trimmed = False
+        if len(pts) > limit:
+            pts = pts[-limit:]
+            trimmed = True
+            notes = (*notes, f"trimmed to the {limit} most recent valid observations")
+        final_series = ObservationSeries(
+            platform=rebound.platform,
+            content_id=rebound.content_id,
+            metric_name=rebound.metric_name,
+            origin=rebound.origin,
+            timestamp_semantics=rebound.timestamp_semantics,
+            retention_window_days=rebound.retention_window_days,
+            points=pts,
+            notes=tuple(dict.fromkeys(notes)),
+        )
+        return final_series, trimmed
+
     def get_content_observations(
         self,
         content_id: str,
@@ -484,72 +643,241 @@ class YouTubeProvider(PlatformProvider):
         cannot displace valid ones. Pass `limit=None` to receive the full mapped series for
         callers (like the HTTP API) that need accurate exclusion counts before applying `limit`.
         """
-        if not isinstance(content_id, str) or not content_id.strip() or "," in content_id:
-            raise ValueError("content_id must be a single non-empty id without commas")
-        _path_id(content_id)  # reject dot segments, control chars, oversized ids
-        if self._origin is DataOrigin.REAL_PROVIDER_DATA and not _VIDEO_ID.fullmatch(content_id):
-            raise ValueError(f"{content_id!r} is not a valid YouTube video id")
-        if metric not in mapping.OBSERVATION_METRICS:
-            # Check policy to produce the clearest error for restricted names.
-            if metric in self.metric_policy.rules:
-                self.metric_policy.require(metric)
-            raise ValueError(f"unsupported observation metric {metric!r}; only 'views' is permitted")
-        max_window = self.max_observation_window_days()
-        if (
-            isinstance(window_days, bool)
-            or not isinstance(window_days, int)
-            or not 1 <= window_days <= max_window
-        ):
-            raise ValueError(f"window_days must be between 1 and {max_window}, got {window_days!r}")
-        if limit is not None and (
-            isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= OBSERVATIONS_MAX_LIMIT
-        ):
-            raise ValueError(f"limit must be between 1 and {OBSERVATIONS_MAX_LIMIT}, got {limit!r}")
+        self._validate_content_id(content_id)
+        effective_now = self._validate_observation_params(
+            metric=metric, window_days=window_days, limit=limit, now=now
+        )
+        cache_key = make_cache_key(PROVIDER_ID, self._origin, content_id, metric, window_days)
+        hit = self._observations_cache.get(cache_key, required_limit=limit, require_untruncated=True)
+        if hit is not None:
+            if hit.is_miss:
+                raise NotFound(PROVIDER_ID, f"video {content_id!r} not found in foundation history")
+            assert hit.series is not None
+            final_series, _trimmed = self._finalize_observation_series(
+                hit.series, effective_now=effective_now, window_days=window_days, limit=limit
+            )
+            return final_series, hit.published_at
 
-        eval_now = now.astimezone(timezone.utc) if (now is not None and now.tzinfo is not None) else None
-        if now is not None and eval_now is None:
-            raise ValueError("now must be timezone-aware (UTC)")
-
-        cache_key = (content_id, metric)
-        now_mono = time.monotonic()
-        with self._observations_lock:
-            hit = self._observations.get(cache_key)
-            body = hit[1] if hit and hit[0] > now_mono else None
-        if body is None:
+        self._check_read_cooldown()
+        try:
             body = self._client.get("/api/videos/trajectory", {"ids": content_id})
-            with self._observations_lock:
-                self._observations[cache_key] = (time.monotonic() + OBSERVATIONS_TTL_SECONDS, body)
+        except RateLimited as exc:
+            self._record_read_cooldown(exc)
+            raise
 
-        ctx = self._ctx()
-        effective_now = eval_now or ctx.retrieved_at
+        ctx = mapping.MappingContext(
+            origin=self._origin, policy=self.metric_policy, retrieved_at=effective_now
+        )
         series, published_at = mapping.map_video_observations(
             body, content_id, ctx, metric=metric, retention_window_days=window_days, now=effective_now
         )
         if series is None:
+            self._observations_cache.put_miss(cache_key)
             raise NotFound(PROVIDER_ID, f"video {content_id!r} not found in foundation history")
-        if limit is not None:
-            cleaned = momentum_rules.clean_observations(
-                series.points,
-                now=effective_now,
-                retention_window_days=window_days,
-                expected_origin=series.origin,
+        self._observations_cache.put_hit(
+            cache_key,
+            series=series,
+            published_at=published_at,
+            fetched_limit=None,
+            truncated=False,
+        )
+        final_series, _trimmed = self._finalize_observation_series(
+            series, effective_now=effective_now, window_days=window_days, limit=limit
+        )
+        return final_series, published_at
+
+    def get_content_observations_batch(
+        self,
+        content_ids: Sequence[str],
+        *,
+        metric: str = "views",
+        window_days: int = YOUTUBE_DEFAULT_DAYS,
+        limit_per_video: int = 100,
+        now: datetime | None = None,
+    ) -> ObservationBatchResult:
+        """Read stored raw view snapshots for multiple videos via POST /api/videos/history (zero quota).
+
+        Chunks sequentially at `OBSERVATIONS_BATCH_MAX_CHUNK` (100 IDs/request) up to
+        `OBSERVATIONS_BATCH_MAX_IDS` (500 unique IDs). Reuses the bounded LRU observation cache
+        (mapped domain objects only, never raw upstream JSON), honors read-side 429 cooldowns,
+        and isolates missing or failed per-video outcomes without corrupting sibling results.
+        """
+        if not isinstance(content_ids, Sequence) or isinstance(content_ids, (str, bytes, bytearray)):
+            raise ValueError("content_ids must be a sequence of non-empty string ids")
+        validated_ids = [self._validate_content_id(cid) for cid in content_ids]
+        unique_ids = list(dict.fromkeys(validated_ids))
+        if not unique_ids:
+            raise ValueError("content_ids must not be empty")
+        if len(unique_ids) > OBSERVATIONS_BATCH_MAX_IDS:
+            raise ValueError(
+                f"at most {OBSERVATIONS_BATCH_MAX_IDS} unique content ids are allowed per batch, "
+                f"got {len(unique_ids)}"
             )
-            notes = (*series.notes, *cleaned.caveats)
-            pts = cleaned.points
-            if len(pts) > limit:
-                pts = pts[-limit:]
-                notes = (*notes, f"trimmed to the {limit} most recent valid observations")
-            series = ObservationSeries(
-                platform=series.platform,
-                content_id=series.content_id,
-                metric_name=series.metric_name,
-                origin=series.origin,
-                timestamp_semantics=series.timestamp_semantics,
-                retention_window_days=series.retention_window_days,
-                points=pts,
-                notes=tuple(dict.fromkeys(notes)),
+        if (
+            isinstance(limit_per_video, bool)
+            or not isinstance(limit_per_video, int)
+            or not 1 <= limit_per_video <= OBSERVATIONS_MAX_LIMIT
+        ):
+            raise ValueError(
+                f"limit_per_video must be between 1 and {OBSERVATIONS_MAX_LIMIT}, got {limit_per_video!r}"
             )
-        return series, published_at
+        effective_now = self._validate_observation_params(
+            metric=metric, window_days=window_days, limit=limit_per_video, now=now
+        )
+
+        series_out: dict[str, ObservationSeries] = {}
+        published_out: dict[str, datetime | None] = {}
+        missing_set: set[str] = set()
+        failed_out: dict[str, str] = {}
+        truncated_set: set[str] = set()
+        notes: list[str] = []
+        todo: list[str] = []
+
+        use_cache = now is None
+        for cid in unique_ids:
+            if not use_cache:
+                todo.append(cid)
+                continue
+            key = make_cache_key(PROVIDER_ID, self._origin, cid, metric, window_days)
+            hit = self._observations_cache.get(key, required_limit=limit_per_video)
+            if hit is None:
+                todo.append(cid)
+            elif hit.is_miss:
+                missing_set.add(cid)
+            else:
+                assert hit.series is not None
+                final_series, trimmed = self._finalize_observation_series(
+                    hit.series,
+                    effective_now=effective_now,
+                    window_days=window_days,
+                    limit=limit_per_video,
+                )
+                series_out[cid] = final_series
+                published_out[cid] = hit.published_at
+                if hit.truncated or trimmed:
+                    truncated_set.add(cid)
+
+        if todo:
+            try:
+                self._check_read_cooldown()
+            except RateLimited:
+                if not series_out:
+                    raise
+                for cid in todo:
+                    failed_out[cid] = "rate_limited"
+                notes.append(
+                    "batch observation read skipped uncached items while read cooldown is active"
+                )
+                todo = []
+
+        if todo:
+            ctx = mapping.MappingContext(
+                origin=self._origin, policy=self.metric_policy, retrieved_at=effective_now
+            )
+            since_iso = (effective_now - timedelta(days=window_days)).isoformat()
+            until_iso = effective_now.isoformat()
+            chunks_succeeded = 0
+            last_error: ProviderError | None = None
+            abort_code: str | None = None
+
+            for start in range(0, len(todo), OBSERVATIONS_BATCH_MAX_CHUNK):
+                chunk = todo[start : start + OBSERVATIONS_BATCH_MAX_CHUNK]
+                if abort_code is not None:
+                    for cid in chunk:
+                        failed_out[cid] = abort_code
+                    continue
+                try:
+                    body = self._client.post_read(
+                        "/api/videos/history",
+                        {
+                            "ids": chunk,
+                            "since": since_iso,
+                            "until": until_iso,
+                            "limitPerVideo": limit_per_video,
+                        },
+                    )
+                except RateLimited as exc:
+                    self._record_read_cooldown(exc)
+                    last_error = exc
+                    abort_code = "rate_limited"
+                    for cid in chunk:
+                        failed_out[cid] = abort_code
+                    notes.append("batch observation read hit rate limit; remaining chunks were skipped")
+                    continue
+                except (ProviderAuthFailed, QuotaExhausted, ProviderCredentialsMissing) as exc:
+                    last_error = exc
+                    abort_code = _sanitized_error_code(exc)
+                    for cid in chunk:
+                        failed_out[cid] = abort_code
+                    notes.append(
+                        f"batch observation read stopped ({abort_code}); remaining chunks were skipped"
+                    )
+                    continue
+                except ProviderError as exc:
+                    code = _sanitized_error_code(exc)
+                    last_error = exc
+                    for cid in chunk:
+                        failed_out[cid] = code
+                    notes.append(f"batch observation chunk failed ({code}); partial results may be returned")
+                    continue
+
+                try:
+                    mapped, chunk_missing, chunk_failed, chunk_notes = mapping.map_history_response(
+                        body,
+                        chunk,
+                        ctx,
+                        metric=metric,
+                        retention_window_days=window_days,
+                        now=effective_now,
+                    )
+                except ProviderError as exc:
+                    last_error = exc
+                    for cid in chunk:
+                        failed_out[cid] = "invalid_response"
+                    notes.append("batch observation chunk returned an unusable response")
+                    continue
+
+                chunks_succeeded += 1
+                notes.extend(chunk_notes)
+                for cid, (raw_series, pub_at, is_trunc) in mapped.items():
+                    if use_cache:
+                        key = make_cache_key(PROVIDER_ID, self._origin, cid, metric, window_days)
+                        self._observations_cache.put_hit(
+                            key,
+                            series=raw_series,
+                            published_at=pub_at,
+                            fetched_limit=limit_per_video,
+                            truncated=is_trunc,
+                        )
+                    final_series, trimmed = self._finalize_observation_series(
+                        raw_series,
+                        effective_now=effective_now,
+                        window_days=window_days,
+                        limit=limit_per_video,
+                    )
+                    series_out[cid] = final_series
+                    published_out[cid] = pub_at
+                    if is_trunc or trimmed:
+                        truncated_set.add(cid)
+                for cid in chunk_missing:
+                    if use_cache:
+                        key = make_cache_key(PROVIDER_ID, self._origin, cid, metric, window_days)
+                        self._observations_cache.put_miss(key)
+                    missing_set.add(cid)
+                for cid, err_code in chunk_failed.items():
+                    failed_out[cid] = err_code
+
+            if chunks_succeeded == 0 and last_error is not None and not series_out:
+                raise last_error
+
+        return ObservationBatchResult(
+            series=series_out,
+            missing=tuple(cid for cid in unique_ids if cid in missing_set),
+            failed=failed_out,
+            truncated=tuple(cid for cid in unique_ids if cid in truncated_set),
+            published_at=published_out,
+            notes=tuple(dict.fromkeys(notes)),
+        )
 
     # ingestion (internal only; spends YouTube quota through the foundation) ----
 
@@ -704,6 +1032,22 @@ def _first_of_each(contents: list) -> tuple[tuple, tuple[str, ...]]:
     return tuple(first.values()), notes
 
 
+def _sanitized_error_code(exc: ProviderError) -> str:
+    if isinstance(exc, RateLimited):
+        return "rate_limited"
+    if isinstance(exc, QuotaExhausted):
+        return "quota_exhausted"
+    if isinstance(exc, ProviderCredentialsMissing):
+        return "provider_credentials_missing"
+    if isinstance(exc, ProviderAuthFailed):
+        return "provider_auth_failed"
+    if isinstance(exc, ProviderTimeout):
+        return "provider_timeout"
+    if isinstance(exc, ProviderUnavailable):
+        return "provider_unavailable"
+    return "provider_error"
+
+
 def _ref(value: str) -> str:
     """A channel reference or search text sent in a JSON body."""
     if not isinstance(value, str) or not value.strip():
@@ -714,4 +1058,13 @@ def _ref(value: str) -> str:
     return value
 
 
-__all__ = ["CAPABILITIES", "RestrictedMetric", "YouTubeProvider"]
+__all__ = [
+    "CAPABILITIES",
+    "OBSERVATIONS_BATCH_MAX_CHUNK",
+    "OBSERVATIONS_BATCH_MAX_IDS",
+    "OBSERVATIONS_CACHE_MAX_ENTRIES",
+    "OBSERVATIONS_MISS_TTL_SECONDS",
+    "OBSERVATIONS_TTL_SECONDS",
+    "RestrictedMetric",
+    "YouTubeProvider",
+]
