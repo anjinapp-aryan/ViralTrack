@@ -1823,6 +1823,19 @@
         "title": "Item[CreatorDetail]",
         "type": "object"
       },
+      "Item_ObservationSeriesOut_": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ObservationSeriesOut"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "Item[ObservationSeriesOut]",
+        "type": "object"
+      },
       "MetricOut": {
         "additionalProperties": false,
         "properties": {
@@ -2024,6 +2037,275 @@
           "rules_version"
         ],
         "title": "MusicOut",
+        "type": "object"
+      },
+      "ObservationPointOut": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "observed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "aware UTC timestamp; null when missing, malformed, or lacking timezone offset",
+            "title": "Observed At"
+          },
+          "retention_expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retention Expires At"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "observed",
+              "missing_metric",
+              "unknown_zero_ambiguity",
+              "ambiguous_timestamp",
+              "expired",
+              "unavailable"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "raw permitted metric value; null when missing (never 0)",
+            "title": "Value"
+          }
+        },
+        "required": [
+          "observed_at",
+          "value",
+          "status",
+          "source",
+          "retention_expires_at",
+          "note"
+        ],
+        "title": "ObservationPointOut",
+        "type": "object"
+      },
+      "ObservationSeriesOut": {
+        "additionalProperties": false,
+        "properties": {
+          "age_bucket": {
+            "title": "Age Bucket",
+            "type": "string"
+          },
+          "ambiguous_timestamps_excluded": {
+            "title": "Ambiguous Timestamps Excluded",
+            "type": "integer"
+          },
+          "conflicting_duplicates_excluded": {
+            "title": "Conflicting Duplicates Excluded",
+            "type": "integer"
+          },
+          "content_id": {
+            "title": "Content Id",
+            "type": "string"
+          },
+          "data_origin": {
+            "enum": [
+              "real_provider_data",
+              "demo",
+              "test"
+            ],
+            "title": "Data Origin",
+            "type": "string"
+          },
+          "definition_break_dropped": {
+            "title": "Definition Break Dropped",
+            "type": "integer"
+          },
+          "demo": {
+            "title": "Demo",
+            "type": "boolean"
+          },
+          "duplicates_collapsed": {
+            "title": "Duplicates Collapsed",
+            "type": "integer"
+          },
+          "expired_excluded": {
+            "title": "Expired Excluded",
+            "type": "integer"
+          },
+          "metric": {
+            "const": "views",
+            "title": "Metric",
+            "type": "string"
+          },
+          "missing_metric_excluded": {
+            "title": "Missing Metric Excluded",
+            "type": "integer"
+          },
+          "momentum_method_version": {
+            "title": "Momentum Method Version",
+            "type": "string"
+          },
+          "momentum_reason": {
+            "title": "Momentum Reason",
+            "type": "string"
+          },
+          "momentum_status": {
+            "enum": [
+              "not_enough_data",
+              "observed_delta"
+            ],
+            "title": "Momentum Status",
+            "type": "string"
+          },
+          "negative_delta_detected": {
+            "title": "Negative Delta Detected",
+            "type": "boolean"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "observations": {
+            "items": {
+              "$ref": "#/components/schemas/ObservationPointOut"
+            },
+            "title": "Observations",
+            "type": "array"
+          },
+          "platform": {
+            "enum": [
+              "youtube",
+              "instagram",
+              "tiktok"
+            ],
+            "title": "Platform",
+            "type": "string"
+          },
+          "regularity": {
+            "anyOf": [
+              {
+                "enum": [
+                  "single_pair",
+                  "regular",
+                  "irregular"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regularity"
+          },
+          "retention_window_days": {
+            "title": "Retention Window Days",
+            "type": "integer"
+          },
+          "span_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Span Hours"
+          },
+          "timestamp_semantics": {
+            "enum": [
+              "provider_write_batch_utc",
+              "provider_read_utc",
+              "unknown"
+            ],
+            "title": "Timestamp Semantics",
+            "type": "string"
+          },
+          "views_delta": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "signed raw view delta across the observed span; null when insufficient data",
+            "title": "Views Delta"
+          },
+          "views_per_day": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "descriptive average views/day over the observed span only; never extrapolated",
+            "title": "Views Per Day"
+          }
+        },
+        "required": [
+          "content_id",
+          "platform",
+          "data_origin",
+          "demo",
+          "metric",
+          "timestamp_semantics",
+          "retention_window_days",
+          "observations",
+          "duplicates_collapsed",
+          "conflicting_duplicates_excluded",
+          "missing_metric_excluded",
+          "expired_excluded",
+          "ambiguous_timestamps_excluded",
+          "definition_break_dropped",
+          "momentum_status",
+          "momentum_method_version",
+          "momentum_reason",
+          "views_delta",
+          "views_per_day",
+          "span_hours",
+          "negative_delta_detected",
+          "regularity",
+          "age_bucket",
+          "notes"
+        ],
+        "title": "ObservationSeriesOut",
         "type": "object"
       },
       "Opportunity": {
@@ -3930,6 +4212,143 @@
         "summary": "Platforms, filters, sorts and metrics this deployment supports.",
         "tags": [
           "capabilities"
+        ]
+      }
+    },
+    "/api/v1/content/{content_id}/observations": {
+      "get": {
+        "operationId": "content_observations_api_v1_content__content_id__observations_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "content_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "title": "Content Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "platform",
+            "required": false,
+            "schema": {
+              "default": "youtube",
+              "enum": [
+                "youtube",
+                "instagram",
+                "tiktok"
+              ],
+              "title": "Platform",
+              "type": "string"
+            }
+          },
+          {
+            "description": "permitted raw metric (views only in v1)",
+            "in": "query",
+            "name": "metric",
+            "required": false,
+            "schema": {
+              "const": "views",
+              "default": "views",
+              "description": "permitted raw metric (views only in v1)",
+              "title": "Metric",
+              "type": "string"
+            }
+          },
+          {
+            "description": "lookback window in days (capped to the active retention window: 30 by default)",
+            "in": "query",
+            "name": "window",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "description": "lookback window in days (capped to the active retention window: 30 by default)",
+              "maximum": 1095,
+              "minimum": 1,
+              "title": "Window",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Item_ObservationSeriesOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unknown content item"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid or unsupported request"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The provider answered with something unusable"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The provider is unavailable"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The provider timed out"
+          }
+        },
+        "summary": "Raw timestamped view observations and transparent delta for one video.",
+        "tags": [
+          "content"
         ]
       }
     },

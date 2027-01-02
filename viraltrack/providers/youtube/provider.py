@@ -10,14 +10,21 @@ from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
 
-from viraltrack.config import YouTubeProviderSettings
+from viraltrack.config import (
+    YOUTUBE_AMENDMENT_STATS_DAYS,
+    YOUTUBE_ANALYTICS_AMENDMENT,
+    YOUTUBE_DEFAULT_DAYS,
+    YouTubeProviderSettings,
+)
 from viraltrack.domain import (
     Capability,
     CapabilityInfo,
     ContentPage,
     Creator,
+    DataOrigin,
     IngestionDisabled,
     NotFound,
+    ObservationSeries,
     Platform,
     PlatformCapabilities,
     ProviderCredentialsMissing,
@@ -27,6 +34,7 @@ from viraltrack.domain import (
     RestrictedMetric,
 )
 from viraltrack.intelligence import country as market
+from viraltrack.intelligence import momentum as momentum_rules
 from viraltrack.intelligence.taxonomy import ContentSignals
 from viraltrack.providers.base import (
     CreatorSnapshot,
@@ -85,6 +93,8 @@ CREATOR_CONTENT_WINDOW = 200
 SIGNALS_TTL_SECONDS = 600
 SIGNALS_WORKERS = 8
 SIGNALS_MAX_TAGS = 100
+OBSERVATIONS_TTL_SECONDS = 600
+OBSERVATIONS_MAX_LIMIT = 500
 _VIDEO_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
 _MARKET_NICHE = re.compile(r"^vt-market-[a-z]{2}-[\w-]{1,64}$", re.UNICODE)
 _LIVE = frozenset({"live", "upcoming", "none"})
@@ -108,6 +118,12 @@ CAPABILITIES = PlatformCapabilities({
               "thumbnail; at most 200 videos"),
     Capability.CREATOR_HISTORY: CapabilityInfo(
         True, "Stored channel snapshots; limited by the retention policy"),
+    Capability.CONTENT_HISTORY: CapabilityInfo(
+        True, "Stored raw view snapshots for a video (niche-finder GET /api/videos/trajectory, up to 5 "
+              "IDs per upstream call; ViralTrack queries one video per request). Timestamps are batch "
+              "DB-write UTC times, omitted viewCount may be coerced to 0 upstream, and derived fields "
+              "(expected curve, baseline median) are discarded; limited by the 30-day default retention "
+              "policy"),
     Capability.GLOBAL_TRENDING: CapabilityInfo(
         False, "chart=mostPopular covers only Music, Movies and Gaming since 2025-07-21; "
                "YouTube offers no general trending feed"),
@@ -221,6 +237,8 @@ class YouTubeProvider(PlatformProvider):
         self._cooldown_until: datetime | None = None
         self._signals: dict[str, tuple[float, ContentSignals]] = {}
         self._signals_lock = threading.Lock()
+        self._observations: dict[tuple[str, str], tuple[float, dict]] = {}
+        self._observations_lock = threading.Lock()
 
     def capabilities(self) -> PlatformCapabilities:
         return CAPABILITIES
@@ -430,6 +448,108 @@ class YouTubeProvider(PlatformProvider):
             if mapped:
                 out.append(CreatorSnapshot(captured_at=mapped[0], metrics=mapped[1]))
         return out
+
+    def max_observation_window_days(self) -> int:
+        if YOUTUBE_ANALYTICS_AMENDMENT in self.metric_policy.approvals:
+            return YOUTUBE_AMENDMENT_STATS_DAYS
+        return YOUTUBE_DEFAULT_DAYS
+
+    def get_content_observations(
+        self,
+        content_id: str,
+        *,
+        metric: str = "views",
+        window_days: int = YOUTUBE_DEFAULT_DAYS,
+        limit: int = 100,
+    ) -> ObservationSeries:
+        """Read stored raw view snapshots for one video via GET /api/videos/trajectory (zero quota)."""
+        series, _published_at = self.get_content_observations_with_meta(
+            content_id, metric=metric, window_days=window_days, limit=limit
+        )
+        return series
+
+    def get_content_observations_with_meta(
+        self,
+        content_id: str,
+        *,
+        metric: str = "views",
+        window_days: int = YOUTUBE_DEFAULT_DAYS,
+        limit: int | None = 100,
+        now: datetime | None = None,
+    ) -> tuple[ObservationSeries, datetime | None]:
+        """Same as `get_content_observations`, also returning `published_at` for age-bucket context.
+
+        When `limit` is an integer, observation cleaning runs *before* slicing to the most recent
+        `limit` valid observations so trailing invalid, expired, missing, or duplicate snapshots
+        cannot displace valid ones. Pass `limit=None` to receive the full mapped series for
+        callers (like the HTTP API) that need accurate exclusion counts before applying `limit`.
+        """
+        if not isinstance(content_id, str) or not content_id.strip() or "," in content_id:
+            raise ValueError("content_id must be a single non-empty id without commas")
+        _path_id(content_id)  # reject dot segments, control chars, oversized ids
+        if self._origin is DataOrigin.REAL_PROVIDER_DATA and not _VIDEO_ID.fullmatch(content_id):
+            raise ValueError(f"{content_id!r} is not a valid YouTube video id")
+        if metric not in mapping.OBSERVATION_METRICS:
+            # Check policy to produce the clearest error for restricted names.
+            if metric in self.metric_policy.rules:
+                self.metric_policy.require(metric)
+            raise ValueError(f"unsupported observation metric {metric!r}; only 'views' is permitted")
+        max_window = self.max_observation_window_days()
+        if (
+            isinstance(window_days, bool)
+            or not isinstance(window_days, int)
+            or not 1 <= window_days <= max_window
+        ):
+            raise ValueError(f"window_days must be between 1 and {max_window}, got {window_days!r}")
+        if limit is not None and (
+            isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= OBSERVATIONS_MAX_LIMIT
+        ):
+            raise ValueError(f"limit must be between 1 and {OBSERVATIONS_MAX_LIMIT}, got {limit!r}")
+
+        eval_now = now.astimezone(timezone.utc) if (now is not None and now.tzinfo is not None) else None
+        if now is not None and eval_now is None:
+            raise ValueError("now must be timezone-aware (UTC)")
+
+        cache_key = (content_id, metric)
+        now_mono = time.monotonic()
+        with self._observations_lock:
+            hit = self._observations.get(cache_key)
+            body = hit[1] if hit and hit[0] > now_mono else None
+        if body is None:
+            body = self._client.get("/api/videos/trajectory", {"ids": content_id})
+            with self._observations_lock:
+                self._observations[cache_key] = (time.monotonic() + OBSERVATIONS_TTL_SECONDS, body)
+
+        ctx = self._ctx()
+        effective_now = eval_now or ctx.retrieved_at
+        series, published_at = mapping.map_video_observations(
+            body, content_id, ctx, metric=metric, retention_window_days=window_days, now=effective_now
+        )
+        if series is None:
+            raise NotFound(PROVIDER_ID, f"video {content_id!r} not found in foundation history")
+        if limit is not None:
+            cleaned = momentum_rules.clean_observations(
+                series.points,
+                now=effective_now,
+                retention_window_days=window_days,
+                expected_origin=series.origin,
+            )
+            notes = (*series.notes, *cleaned.caveats)
+            pts = cleaned.points
+            if len(pts) > limit:
+                pts = pts[-limit:]
+                notes = (*notes, f"trimmed to the {limit} most recent valid observations")
+            series = ObservationSeries(
+                platform=series.platform,
+                content_id=series.content_id,
+                metric_name=series.metric_name,
+                origin=series.origin,
+                timestamp_semantics=series.timestamp_semantics,
+                retention_window_days=series.retention_window_days,
+                points=pts,
+                notes=tuple(dict.fromkeys(notes)),
+            )
+        return series, published_at
 
     # ingestion (internal only; spends YouTube quota through the foundation) ----
 

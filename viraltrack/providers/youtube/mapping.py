@@ -12,7 +12,7 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from viraltrack.domain import (
     Content,
@@ -24,9 +24,13 @@ from viraltrack.domain import (
     Metric,
     MetricKind,
     MetricPolicy,
+    ObservationPoint,
+    ObservationSeries,
+    ObservationStatus,
     Platform,
     Provenance,
     ProviderError,
+    TimestampSemantics,
 )
 from viraltrack.providers.youtube.client import PROVIDER_ID
 
@@ -369,9 +373,151 @@ def map_channel(body: dict, ctx: MappingContext) -> Creator:
 
 
 def map_channel_point(point: dict, ctx: MappingContext) -> tuple[datetime, tuple[Metric, ...]] | None:
-    """One element of /api/channels/{id}/history `points` (a stored snapshot)."""
-    captured = parse_time(point.get("t"))
-    if captured is None:
+    """One element of /api/channels/{id}/history `points` (a stored snapshot).
+
+    Requires a timezone-aware timestamp; naive or malformed timestamps return None instead of
+    being assumed to be UTC."""
+    raw_t = point.get("t")
+    if not isinstance(raw_t, str):
         return None
+    captured = parse_time(raw_t)
+    if captured is None or captured.tzinfo is None:
+        return None
+    captured = captured.astimezone(timezone.utc)
     fields = {"subscribers": "followers", "videos": "content_count", "views": "total_views"}
     return captured, _raw(point, fields, raw_provenance(ctx, captured))
+
+
+# Allow-list for /api/videos/trajectory: derived fields (`expected`, `baselineMedianViews`, `marks`,
+# `ageHours`) and text fields (`title`, `channelTitle`) are intentionally discarded.
+OBSERVATION_METRICS = frozenset({"views"})
+
+
+def map_video_observations(
+    body: dict,
+    content_id: str,
+    ctx: MappingContext,
+    *,
+    metric: str = "views",
+    retention_window_days: int = 30,
+    now: datetime | None = None,
+) -> tuple[ObservationSeries | None, datetime | None]:
+    """Map one video's entry from /api/videos/trajectory into raw `ObservationSeries`.
+
+    Returns `(None, None)` when the video is absent from `body["videos"]` (or listed in `missing`).
+    Returns `(series, published_at)` when present.
+    - `t` is the foundation's batch DB-write time (`PROVIDER_WRITE_BATCH_UTC`), never YouTube read time.
+    - Missing/invalid `views` stay `None` (`MISSING_METRIC`); never coerced to `0`.
+    - `views == 0` is flagged `UNKNOWN_ZERO_AMBIGUITY` because upstream coerces omitted `viewCount` to `0`.
+    - Naive/malformed timestamps are flagged `AMBIGUOUS_TIMESTAMP` with `observed_at=None`.
+    """
+    if metric not in OBSERVATION_METRICS:
+        raise ValueError(f"unsupported observation metric {metric!r}; only 'views' is permitted")
+    videos = body.get("videos")
+    if not isinstance(videos, list):
+        raise ProviderError(PROVIDER_ID, "trajectory response has no videos list")
+    entry = next(
+        (v for v in videos if isinstance(v, dict) and v.get("videoId") == content_id),
+        None,
+    )
+    if entry is None:
+        return None, None
+    channel_id = entry.get("channelId")
+    if ctx.origin is DataOrigin.REAL_PROVIDER_DATA:
+        if not _VIDEO_ID.fullmatch(content_id):
+            raise ProviderError(PROVIDER_ID, f"{content_id!r} is not a YouTube video id")
+        if isinstance(channel_id, str) and not _CHANNEL_ID.fullmatch(channel_id):
+            raise ProviderError(PROVIDER_ID, f"{channel_id!r} is not a YouTube channel id")
+    raw_points = entry.get("points")
+    if not isinstance(raw_points, list):
+        raise ProviderError(PROVIDER_ID, "trajectory video entry has no points list")
+
+    now_utc = (now or ctx.retrieved_at).astimezone(timezone.utc)
+    cutoff = now_utc - timedelta(days=retention_window_days)
+    published_at = published_time(entry.get("publishedAt"))
+
+    points: list[ObservationPoint] = []
+    saw_zero = False
+    for pt in raw_points:
+        if not isinstance(pt, dict):
+            continue
+        raw_t = pt.get("t")
+        parsed_t = parse_time(raw_t) if isinstance(raw_t, str) else None
+        if parsed_t is None or parsed_t.tzinfo is None:
+            raw_val = count(pt.get("views"))
+            points.append(
+                ObservationPoint(
+                    platform=Platform.YOUTUBE,
+                    content_id=content_id,
+                    metric_name=metric,
+                    value=raw_val,
+                    observed_at=None,
+                    timestamp_semantics=TimestampSemantics.UNKNOWN,
+                    source=RAW_SOURCE,
+                    adapter=ADAPTER_ID,
+                    origin=ctx.origin,
+                    kind=MetricKind.RAW,
+                    exposure=Exposure.ALLOWED,
+                    status=ObservationStatus.AMBIGUOUS_TIMESTAMP,
+                    retention_expires_at=None,
+                    note="timestamp missing, malformed, or lacking timezone offset",
+                )
+            )
+            continue
+
+        obs_utc = parsed_t.astimezone(timezone.utc)
+        expires_at = obs_utc + timedelta(days=retention_window_days)
+        raw_val = count(pt.get("views"))
+        note: str | None = None
+        if obs_utc < cutoff:
+            status = ObservationStatus.EXPIRED
+            note = f"older than the {retention_window_days}-day retention window"
+        elif raw_val is None:
+            status = ObservationStatus.MISSING_METRIC
+            note = "view count missing or invalid in snapshot; kept as null"
+        elif raw_val == 0:
+            saw_zero = True
+            status = ObservationStatus.UNKNOWN_ZERO_AMBIGUITY
+            note = "zero view count may reflect omitted viewCount coerced to 0 by the data source"
+        else:
+            status = ObservationStatus.OBSERVED
+
+        points.append(
+            ObservationPoint(
+                platform=Platform.YOUTUBE,
+                content_id=content_id,
+                metric_name=metric,
+                value=raw_val,
+                observed_at=obs_utc,
+                timestamp_semantics=TimestampSemantics.PROVIDER_WRITE_BATCH_UTC,
+                source=RAW_SOURCE,
+                adapter=ADAPTER_ID,
+                origin=ctx.origin,
+                kind=MetricKind.RAW,
+                exposure=Exposure.ALLOWED,
+                status=status,
+                retention_expires_at=expires_at,
+                note=note,
+            )
+        )
+
+    notes: list[str] = [
+        "Timestamps are the data source's batch database-write time in UTC, not the platform's internal "
+        "read time.",
+        f"Snapshots are limited to the active {retention_window_days}-day retention window.",
+    ]
+    if saw_zero:
+        notes.append(
+            "Zero view counts carry ambiguity because the data source coerces an omitted viewCount to 0."
+        )
+    series = ObservationSeries(
+        platform=Platform.YOUTUBE,
+        content_id=content_id,
+        metric_name=metric,
+        origin=ctx.origin,
+        timestamp_semantics=TimestampSemantics.PROVIDER_WRITE_BATCH_UTC,
+        retention_window_days=retention_window_days,
+        points=tuple(points),
+        notes=tuple(notes),
+    )
+    return series, published_at

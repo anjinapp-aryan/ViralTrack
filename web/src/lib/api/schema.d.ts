@@ -89,6 +89,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/content/{content_id}/observations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Raw timestamped view observations and transparent delta for one video. */
+        get: operations["content_observations_api_v1_content__content_id__observations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/creators": {
         parameters: {
             query?: never;
@@ -894,6 +911,10 @@ export interface components {
         Item_CreatorDetail_: {
             data: components["schemas"]["CreatorDetail"];
         };
+        /** Item[ObservationSeriesOut] */
+        Item_ObservationSeriesOut_: {
+            data: components["schemas"]["ObservationSeriesOut"];
+        };
         /** MetricOut */
         MetricOut: {
             /** Description */
@@ -985,6 +1006,102 @@ export interface components {
             vocal: "VOCAL" | "INSTRUMENTAL" | "UNKNOWN";
             /** Vocal Reason */
             vocal_reason: string;
+        };
+        /** ObservationPointOut */
+        ObservationPointOut: {
+            /** Note */
+            note: string | null;
+            /**
+             * Observed At
+             * @description aware UTC timestamp; null when missing, malformed, or lacking timezone offset
+             */
+            observed_at: string | null;
+            /** Retention Expires At */
+            retention_expires_at: string | null;
+            /** Source */
+            source: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "observed" | "missing_metric" | "unknown_zero_ambiguity" | "ambiguous_timestamp" | "expired" | "unavailable";
+            /**
+             * Value
+             * @description raw permitted metric value; null when missing (never 0)
+             */
+            value: number | null;
+        };
+        /** ObservationSeriesOut */
+        ObservationSeriesOut: {
+            /** Age Bucket */
+            age_bucket: string;
+            /** Ambiguous Timestamps Excluded */
+            ambiguous_timestamps_excluded: number;
+            /** Conflicting Duplicates Excluded */
+            conflicting_duplicates_excluded: number;
+            /** Content Id */
+            content_id: string;
+            /**
+             * Data Origin
+             * @enum {string}
+             */
+            data_origin: "real_provider_data" | "demo" | "test";
+            /** Definition Break Dropped */
+            definition_break_dropped: number;
+            /** Demo */
+            demo: boolean;
+            /** Duplicates Collapsed */
+            duplicates_collapsed: number;
+            /** Expired Excluded */
+            expired_excluded: number;
+            /**
+             * Metric
+             * @constant
+             */
+            metric: "views";
+            /** Missing Metric Excluded */
+            missing_metric_excluded: number;
+            /** Momentum Method Version */
+            momentum_method_version: string;
+            /** Momentum Reason */
+            momentum_reason: string;
+            /**
+             * Momentum Status
+             * @enum {string}
+             */
+            momentum_status: "not_enough_data" | "observed_delta";
+            /** Negative Delta Detected */
+            negative_delta_detected: boolean;
+            /** Notes */
+            notes: string[];
+            /** Observations */
+            observations: components["schemas"]["ObservationPointOut"][];
+            /**
+             * Platform
+             * @enum {string}
+             */
+            platform: "youtube" | "instagram" | "tiktok";
+            /** Regularity */
+            regularity: ("single_pair" | "regular" | "irregular") | null;
+            /** Retention Window Days */
+            retention_window_days: number;
+            /** Span Hours */
+            span_hours: number | null;
+            /**
+             * Timestamp Semantics
+             * @enum {string}
+             */
+            timestamp_semantics: "provider_write_batch_utc" | "provider_read_utc" | "unknown";
+            /**
+             * Views Delta
+             * @description signed raw view delta across the observed span; null when insufficient data
+             */
+            views_delta: number | null;
+            /**
+             * Views Per Day
+             * @description descriptive average views/day over the observed span only; never extrapolated
+             */
+            views_per_day: number | null;
         };
         /** Opportunity */
         Opportunity: {
@@ -1520,6 +1637,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CapabilitiesOut"];
+                };
+            };
+        };
+    };
+    content_observations_api_v1_content__content_id__observations_get: {
+        parameters: {
+            query?: {
+                platform?: "youtube" | "instagram" | "tiktok";
+                /** @description permitted raw metric (views only in v1) */
+                metric?: "views";
+                /** @description lookback window in days (capped to the active retention window: 30 by default) */
+                window?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                content_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Item_ObservationSeriesOut_"];
+                };
+            };
+            /** @description Unknown content item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Invalid or unsupported request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The provider answered with something unusable */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The provider is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The provider timed out */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
                 };
             };
         };

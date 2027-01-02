@@ -480,3 +480,60 @@ class AIOpportunities(_Strict):
     basis: Literal["creator", "discovery"]
     min_items: int
     data: list[Opportunity]
+
+
+# ---- Historical observations (read-only, raw permitted metrics only) ----
+
+ObservationStatusName = Literal[
+    "observed",
+    "missing_metric",
+    "unknown_zero_ambiguity",
+    "ambiguous_timestamp",
+    "expired",
+    "unavailable",
+]
+TimestampSemanticsName = Literal["provider_write_batch_utc", "provider_read_utc", "unknown"]
+MomentumStatusName = Literal["not_enough_data", "observed_delta"]
+RegularityName = Literal["single_pair", "regular", "irregular"]
+
+
+class ObservationPointOut(_Strict):
+    observed_at: datetime | None = Field(
+        description="aware UTC timestamp; null when missing, malformed, or lacking timezone offset"
+    )
+    value: int | None = Field(description="raw permitted metric value; null when missing (never 0)")
+    status: ObservationStatusName
+    source: str
+    retention_expires_at: datetime | None
+    note: str | None
+
+
+class ObservationSeriesOut(_Strict):
+    content_id: str
+    platform: PlatformName
+    data_origin: OriginName
+    demo: bool
+    metric: Literal["views"]
+    timestamp_semantics: TimestampSemanticsName
+    retention_window_days: int
+    observations: list[ObservationPointOut]
+    duplicates_collapsed: int
+    conflicting_duplicates_excluded: int
+    missing_metric_excluded: int
+    expired_excluded: int
+    ambiguous_timestamps_excluded: int
+    definition_break_dropped: int
+    momentum_status: MomentumStatusName
+    momentum_method_version: str
+    momentum_reason: str
+    views_delta: int | None = Field(
+        description="signed raw view delta across the observed span; null when insufficient data"
+    )
+    views_per_day: float | None = Field(
+        description="descriptive average views/day over the observed span only; never extrapolated"
+    )
+    span_hours: float | None
+    negative_delta_detected: bool
+    regularity: RegularityName | None
+    age_bucket: str
+    notes: list[str]

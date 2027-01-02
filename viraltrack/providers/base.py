@@ -16,6 +16,7 @@ from viraltrack.domain import (
     ContentPage,
     Creator,
     Metric,
+    ObservationSeries,
     Platform,
     PlatformCapabilities,
     UnsupportedCapability,
@@ -114,6 +115,11 @@ class PlatformProvider(ABC):
 
     def get_creator_history(self, creator_id: str) -> list[CreatorSnapshot]:
         self._unsupported(Capability.CREATOR_HISTORY)
+
+    def get_content_observations(self, content_id: str, *, metric: str = "views",
+                                 window_days: int = 30, limit: int = 100) -> ObservationSeries:
+        """Stored raw metric snapshots for one content item. Read-only; never calls the platform."""
+        self._unsupported(Capability.CONTENT_HISTORY)
 
     def get_creator_content(self, creator_id: str, period: str = "all", limit: int = 24) -> ContentPage:
         """One creator's collected items, newest first (by publication time, applied by ViralTrack)."""
