@@ -354,3 +354,134 @@ def test_cli_failure_is_a_nonzero_exit_with_a_message_on_stderr(pg_schema, monke
     monkeypatch.setenv("DATABASE_SCHEMA", s)
     assert main(["--apply"]) == 0
     assert '"applied": true' in capsys.readouterr().out
+
+
+# offline hardening checks (no Postgres required) --------------------------------------------
+
+def test_sql_helpers_guard_invalid_dates_and_json_safely():
+    from viraltrack.retention import job
+
+    ts_sql = job._ts("col")
+    assert "pg_input_is_valid(col, 'timestamptz')" in ts_sql
+    # Must nest CASE rather than rely on AND short-circuiting before ::timestamptz.
+    assert ts_sql.count("CASE WHEN ") == 2
+    assert "$" in ts_sql
+
+    coal = job._coalesce_ts(["texts_refreshed_at", "first_seen_at", "updated_at"])
+    assert coal.startswith("COALESCE(")
+    assert coal.count("pg_input_is_valid(") == 3
+    assert "COALESCE(texts_refreshed_at" not in coal
+
+    jf = job._json_field("value", "meta_field")
+    assert "pg_input_is_valid(value, 'jsonb')" in jf
+    assert jf.count("CASE WHEN ") == 2
+    assert "%(meta_field)s" in jf
+
+
+def test_run_sets_utc_offset_checks_channel_stats_and_cleans_orphans():
+    from viraltrack.retention import job
+
+    executed = []
+    schema_cols = {
+        "videos": [("video_id",), ("texts_refreshed_at",), ("first_seen_at",), ("updated_at",)],
+        "channels": [("channel_id",), ("texts_refreshed_at",), ("first_seen_at",), ("updated_at",)],
+        "chart_snapshots": [("snapshot_id",), ("captured_at",)],
+        "chart_entries": [("snapshot_id",), ("video_id",)],
+        "video_niches": [("video_id",)],
+        "video_tags": [("video_id",)],
+        "sponsor_scan": [("video_id",)],
+        "own_channels": [("user_id",), ("channel_id",), ("connected_at",), ("last_synced_at",)],
+        "meta": [("key",), ("value",)],
+    }
+
+    class FakeCursor:
+        rowcount = 0
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def execute(self, sql, params=None):
+            executed.append((sql, params))
+            self._last = (sql, params)
+
+        def fetchall(self):
+            sql, params = self._last
+            if "information_schema.columns" in sql:
+                return schema_cols.get(params[0], [])
+            return []
+
+        def fetchone(self):
+            return (0,)
+
+    class FakeConn:
+        commits = 0
+        rollbacks = 0
+
+        def cursor(self):
+            return FakeCursor()
+
+        def commit(self):
+            self.commits += 1
+
+        def rollback(self):
+            self.rollbacks += 1
+
+    conn = FakeConn()
+    report = job.run(conn, load_settings({}).retention, schema="public", now=NOW, apply=False)
+    assert conn.commits == 0 and conn.rollbacks == 1
+    assert executed[0][0] == "SET LOCAL search_path TO public"
+    assert executed[1][0] == "SET LOCAL TIME ZONE INTERVAL '+00:00' HOUR TO MINUTE"
+
+    sqls = [s for s, _ in executed]
+    # Finding #6: stale_channel checks stats cutoff on updated_at like stale_video.
+    ch_stale = [s for s in sqls if "SELECT channel_id AS id FROM channels" in s]
+    assert len(ch_stale) == 1 and "%(stats)s" in ch_stale[0]
+    # Finding #7: orphan cleanup runs for all 4 cascade-only tables.
+    for table in ("video_niches", "video_tags", "sponsor_scan", "chart_entries"):
+        assert f"orphan.{table}" in report.affected
+        assert any(f"DELETE FROM {table} AS t WHERE NOT EXISTS" in s for s in sqls), table
+    # Finding #4: unknown_age populated across tables & meta.
+    for key in ("videos", "videos.updated_at", "channels", "channels.updated_at",
+                "chart_snapshots", "own_channels",
+                "meta.maturity_curve", "meta.maturity_curve_check"):
+        assert key in report.unknown_age
+    # Finding #5: meta extraction parameterizes field name & validates JSONB.
+    meta_sqls = [(s, p) for s, p in executed if "DELETE FROM meta WHERE key = %(key)s" in s]
+    assert len(meta_sqls) == 2
+    assert all("pg_input_is_valid" in s and "meta_field" in p for s, p in meta_sqls)
+
+
+def test_run_rolls_back_inside_run_on_exception():
+    from viraltrack.retention import job
+
+    class BoomCursor:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def execute(self, sql, params=None):
+            if "information_schema.columns" in sql:
+                raise RuntimeError("simulated cursor boom")
+
+    class FakeConn:
+        commits = 0
+        rollbacks = 0
+
+        def cursor(self):
+            return BoomCursor()
+
+        def commit(self):
+            self.commits += 1
+
+        def rollback(self):
+            self.rollbacks += 1
+
+    conn = FakeConn()
+    with pytest.raises(RuntimeError, match="simulated cursor boom"):
+        job.run(conn, load_settings({}).retention, schema="public", now=NOW, apply=True)
+    assert conn.commits == 0 and conn.rollbacks == 1
