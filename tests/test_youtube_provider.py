@@ -298,8 +298,9 @@ def test_demo_corpus_cannot_pass_as_real_provider_data():
 
 
 def test_real_ids_accepted_as_real():
+    # Deterministic synthetic IDs matching YouTube's format (11-char video, UC + 22-char channel).
     item = dict(load_fixture("viral.json")["results"][0],
-                videoId="dQw4w9WgXcQ", channelId="UCuAXFkgsw1L7xaCfnd5JJOw")
+                videoId="VTsynth0001", channelId="UCVTsynth000000000000001")
     body = json.dumps({"results": [item]}).encode()
     p = make_provider(Recorder(body=body), {"VT_YOUTUBE_DATA_ORIGIN": "real"})
     c = p.discover_content(DiscoveryQuery()).items[0]
