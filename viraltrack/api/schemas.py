@@ -711,3 +711,404 @@ class ObservationSeriesOut(_Strict):
     regularity: RegularityName | None
     age_bucket: str
     notes: list[str]
+
+
+# ---- Phase 3D: Intelligence-to-Creation Bridge (read-only GET, strict extra=forbid) ----
+
+AspectRatioName = Literal["16:9", "9:16", "1:1"]
+ChecklistStatusName = Literal["pending", "confirmed", "not_applicable"]
+RiskLevelName = Literal["low", "moderate", "high"]
+PackageStatusName = Literal["draft", "needs_review", "validated", "invalid"]
+FormatKindName = Literal[
+    "music_video", "music_audio", "soundtrack_video", "story_animation", "explainer", "general_video"
+]
+
+
+class CreativeDirectionOut(_Strict):
+    direction_id: str
+    slug: str
+    title: str
+    core_premise: str
+    audience_need: str
+    intended_audience: str
+    opportunity_relevance: str
+    observed_patterns: list[str]
+    originality_thesis: str
+    format_kind: FormatKindName
+    language_code: str | None
+    format_type: FormatName
+    tone: str
+    mood: str
+    genre: str
+    content_objective: str
+    differentiation_strategy: str
+    production_complexity: DifficultyName
+    required_assets: list[str]
+    assumptions: list[str]
+    evidence_limitations: list[str]
+    is_cautious_fallback: bool
+    template_version: str
+
+
+class ScriptBeatOut(_Strict):
+    beat_number: int
+    scene_number: int
+    name: str
+    purpose: str
+    start_second: int
+    end_second: int
+    duration_seconds: int
+
+
+class ScriptSceneOut(_Strict):
+    scene_number: int
+    label: str
+    purpose: str
+    duration_seconds: int
+    start_second: int
+    end_second: int
+    voiceover: str
+    dialogue: str | None
+    visual_action: str
+    audio_music_cue: str
+    transition: str
+    notes: str
+
+
+class ScriptPlanOut(_Strict):
+    synopsis: str
+    hook_concept: str
+    hook_window_seconds: int
+    narrative_structure: str
+    beats: list[ScriptBeatOut]
+    scenes: list[ScriptSceneOut]
+    ending: str
+    cta: str | None
+    target_duration_seconds: int
+    format_type: FormatName
+    language_code: str | None
+    language_note: str
+    native_quality_verified: bool
+    creator_country: str | None
+    discovery_country: str | None
+    originality_note: str
+    template_version: str
+
+
+class ArrangementSectionOut(_Strict):
+    section: str
+    energy: str
+    description: str
+    start_second: int
+    end_second: int
+
+
+class SceneMusicCueOut(_Strict):
+    scene_number: int
+    start_second: int
+    end_second: int
+    cue_type: str
+    music_cue: str
+    energy_level: str
+    sfx_cue: str
+
+
+class AudioDirectionOut(_Strict):
+    applicable: bool
+    vocal_target: VocalName
+    style_targets: list[str]
+    observed_vocal_counts: dict[str, int]
+    observed_style_counts: dict[str, int]
+    mood: str
+    emotional_progression: list[str]
+    genre_direction: str
+    tempo_bpm_min: int | None
+    tempo_bpm_max: int | None
+    instrumentation: list[str]
+    vocal_direction: str
+    arrangement_sections: list[ArrangementSectionOut]
+    scene_music_cues: list[SceneMusicCueOut]
+    sound_effects_and_ambience: list[str]
+    voiceover_requirements: str
+    mixing_considerations: list[str]
+    rights_note: str
+    music_rules_version: str
+    template_version: str
+
+
+class VisualSceneDirectionOut(_Strict):
+    scene_number: int
+    duration_seconds: int
+    purpose: str
+    visual_description: str
+    shot_type: str
+    camera_movement: str
+    subject_and_action: str
+    composition_and_framing: str
+    lighting_and_atmosphere: str
+    color_palette: str
+    animation_or_motion: str
+    transition_to_next: str
+    required_asset_types: list[str]
+    text_or_captions: str
+    audio_sync_cue: str
+
+
+class AssetRequirementOut(_Strict):
+    asset_id: str
+    asset_type: str
+    scene_numbers: list[int]
+    quantity: int
+    aspect_ratio: AspectRatioName
+    specification: str
+    license_check_required: bool
+
+
+class VisualDirectionOut(_Strict):
+    aspect_ratio: AspectRatioName
+    style_summary: str
+    visual_identity_note: str
+    character_consistency_note: str
+    color_script: str
+    typography_and_captions: str
+    disclosure_reminder: str
+    scenes: list[VisualSceneDirectionOut]
+    asset_requirements: list[AssetRequirementOut]
+    rights_note: str
+    template_version: str
+
+
+class VoiceRequirementsOut(_Strict):
+    required: bool
+    mode: str
+    language_code: str | None
+    native_review_required: bool
+    authorized_consent_required: bool
+    notes: list[str]
+
+
+class GenVideoInstructionOut(_Strict):
+    enabled: bool
+    target_duration_seconds: int
+    aspect_ratio: AspectRatioName
+    scene_count: int
+    guidance: str
+
+
+class GenImageInstructionOut(_Strict):
+    enabled: bool
+    aspect_ratio: AspectRatioName
+    keyframe_count: int
+    guidance: str
+
+
+class GenMotionInstructionOut(_Strict):
+    enabled: bool
+    captions_required: bool
+    language_code: str | None
+    guidance: str
+
+
+class GenVoiceInstructionOut(_Strict):
+    enabled: bool
+    required: bool
+    mode: str
+    language_code: str | None
+    guidance: str
+
+
+class GenMusicInstructionOut(_Strict):
+    enabled: bool
+    applicable: bool
+    vocal_target: VocalName
+    style_targets: list[str]
+    tempo_bpm_min: int | None
+    tempo_bpm_max: int | None
+    guidance: str
+
+
+class GenFfmpegInstructionOut(_Strict):
+    enabled: bool
+    container: str
+    aspect_ratio: AspectRatioName
+    target_duration_seconds: int
+    loudness_target_lufs: float
+    true_peak_dbtp: float
+    guidance: str
+
+
+class GenerationInstructionsOut(_Strict):
+    phase4_execution_only: bool
+    vendor_neutral: bool
+    video_generation: GenVideoInstructionOut
+    image_generation: GenImageInstructionOut
+    motion_graphics: GenMotionInstructionOut
+    voice_tts: GenVoiceInstructionOut
+    music_audio: GenMusicInstructionOut
+    ffmpeg_render: GenFfmpegInstructionOut
+
+
+class ChecklistItemOut(_Strict):
+    id: str
+    statement: str
+    review_guidance: str
+    risk_level: RiskLevelName
+    requires_human_review: bool
+    status: ChecklistStatusName
+
+
+class OriginalityReviewOut(_Strict):
+    checklist: list[ChecklistItemOut]
+    risk_warnings: list[str]
+    overall_status: PackageStatusName
+    human_review_required: bool
+    legal_clearance_claimed: bool
+    automated_similarity_checked: bool
+    disclaimer: str
+
+
+class EvidenceDimensionMomentumOut(_Strict):
+    level: MomentumStatusName
+    evidence_label: HistoricalEvidenceLabelName
+    eligible_items: int
+    total_items: int
+    reason: str
+
+
+class EvidenceDimensionFreshnessOut(_Strict):
+    level: Literal["fresh", "recent", "established", "unknown"]
+    reason: str
+
+
+class EvidenceDimensionCompetitionOut(_Strict):
+    level: Literal["low", "moderate", "high"]
+    distinct_creators: int
+    group_items: int
+    reason: str
+
+
+class EvidenceDimensionConfidenceOut(_Strict):
+    level: Literal["low", "medium", "high"]
+    strong_ai_evidence: int
+    supporting_items: int
+    completeness_ratio: float
+    factors: list[str]
+
+
+class EvidenceDimensionReproducibilityOut(_Strict):
+    level: Literal["owner_assessment_required"]
+    production_difficulty: DifficultyName
+    difficulty_basis: str
+    reason: str
+
+
+class EvidenceDimensionsOut(_Strict):
+    momentum: EvidenceDimensionMomentumOut
+    freshness: EvidenceDimensionFreshnessOut
+    competition: EvidenceDimensionCompetitionOut
+    evidence_confidence: EvidenceDimensionConfidenceOut
+    reproducibility: EvidenceDimensionReproducibilityOut
+
+
+class EvidenceSnapshotOut(_Strict):
+    opportunity_key: str
+    opportunity_title: str
+    category: CategoryName
+    format_type: FormatName
+    format_note: str
+    language_code: str | None
+    creator_country: str | None
+    discovery_country: str | None
+    country_basis: Literal["creator", "discovery"]
+    country_note: str
+    supporting_item_count: int
+    distinct_creator_count: int
+    lifecycle_stage: LifecycleStageName
+    recurring_themes: list[Theme]
+    dimensions: EvidenceDimensionsOut
+    observation_source_status: ObservationSourceStatusName
+    data_origin: OriginName
+    classifier_version: str
+    music_rules_version: str
+    assessment_method_version: str
+    lifecycle_method_version: str
+    validation_note: str
+    evidence_retention_note: str
+    limitations: list[str]
+
+
+class ManifestValidationOut(_Strict):
+    valid: bool
+    errors: list[str]
+    warnings: list[str]
+    status: PackageStatusName
+
+
+class ProductionManifestOut(_Strict):
+    schema_version: Literal["production-manifest/1.0.0"]
+    package_id: str
+    package_version: str
+    opportunity_key: str
+    creative_direction_id: str
+    creative_direction_title: str
+    generation_method: Literal["deterministic_template"]
+    template_versions: dict[str, str]
+    generated_at: str | None
+    status: PackageStatusName
+    category: CategoryName
+    format_type: FormatName
+    language_code: str | None
+    creator_country: str | None
+    discovery_country: str | None
+    country_basis: Literal["creator", "discovery"]
+    opportunity_theme: str
+    target_duration_seconds: int
+    aspect_ratio: AspectRatioName
+    script: ScriptPlanOut
+    visual_direction: VisualDirectionOut
+    audio_direction: AudioDirectionOut
+    voice_requirements: VoiceRequirementsOut
+    asset_requirements: list[AssetRequirementOut]
+    generation_instructions: GenerationInstructionsOut
+    originality_and_rights: OriginalityReviewOut
+    evidence_and_provenance: EvidenceSnapshotOut
+    assumptions_and_limitations: list[str]
+
+
+class CreativePackageOut(_Strict):
+    schema_version: Literal["creative-package/1.0.0"]
+    manifest_schema_version: Literal["production-manifest/1.0.0"]
+    package_id: str
+    package_version: str
+    opportunity_key: str
+    category: CategoryName
+    format_type: FormatName
+    language_code: str | None
+    creator_country: str | None
+    discovery_country: str | None
+    country_basis: Literal["creator", "discovery"]
+    opportunity_theme: str
+    target_duration_seconds: int
+    aspect_ratio: AspectRatioName
+    status: PackageStatusName
+    generation_method: Literal["deterministic_template"]
+    template_versions: dict[str, str]
+    generated_at: str | None
+    data_origin: OriginName
+    evidence_snapshot: EvidenceSnapshotOut
+    alternative_directions: list[CreativeDirectionOut]
+    selected_direction: CreativeDirectionOut
+    script_plan: ScriptPlanOut
+    audio_direction: AudioDirectionOut
+    visual_direction: VisualDirectionOut
+    originality_review: OriginalityReviewOut
+    manifest: ProductionManifestOut
+    validation: ManifestValidationOut
+
+
+class AICreativePackageResponse(_Strict):
+    meta: CorpusMeta
+    basis: Literal["creator", "discovery"]
+    min_items: int
+    persistence_note: str
+    data: CreativePackageOut

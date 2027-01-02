@@ -10,6 +10,7 @@ import {
   type AiCountriesParams,
   type AiOpportunitiesParams,
   type AiSummaryParams,
+  type CreativePackageParams,
   type CreatorVideosParams,
   type CreatorsParams,
   type DiscoverParams,
@@ -209,6 +210,42 @@ export function useContentObservations(
           },
           signal,
         })
+      ),
+    staleTime: 60 * 1000,
+    retry: false,
+  })
+}
+
+export function useAiCreativePackage(
+  key: string | null,
+  params?: Pick<
+    CreativePackageParams,
+    | 'basis'
+    | 'period'
+    | 'status'
+    | 'min_items'
+    | 'include_observations'
+    | 'strategy_id'
+    | 'aspect_ratio'
+    | 'target_duration_seconds'
+  >,
+  enabled = true
+) {
+  return useQuery({
+    enabled: enabled && key !== null && key.length > 0,
+    queryKey: ['ai-creative-package', key, params],
+    queryFn: ({ signal }) =>
+      unwrap(
+        api.GET(
+          '/api/v1/ai/opportunities/{opportunity_key}/creative-package',
+          {
+            params: {
+              path: { opportunity_key: key as string },
+              query: { platform: 'youtube', ...params },
+            },
+            signal,
+          }
+        )
       ),
     staleTime: 60 * 1000,
     retry: false,

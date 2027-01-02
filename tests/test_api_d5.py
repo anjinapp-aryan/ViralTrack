@@ -407,6 +407,8 @@ def test_only_get_is_routed_and_no_ingestion_route_exists():
         "/api/v1/ai/opportunities",
         "/api/v1/ai/opportunities/facets",
         "/api/v1/ai/opportunities/{opportunity_key}",
+        "/api/v1/ai/opportunities/{opportunity_key}/creative-package",
+        "/api/v1/ai/schemas/production-manifest",
     }
     assert all(m <= {"GET", "HEAD"} for m in api.values())
     assert client().post("/api/v1/discover").status_code == 405
@@ -784,6 +786,8 @@ def test_openapi_documents_every_endpoint_with_errors(openapi):
         "/api/v1/ai/opportunities",
         "/api/v1/ai/opportunities/facets",
         "/api/v1/ai/opportunities/{opportunity_key}",
+        "/api/v1/ai/opportunities/{opportunity_key}/creative-package",
+        "/api/v1/ai/schemas/production-manifest",
     }
     for p in ("/api/v1/discover", "/api/v1/search", "/api/v1/creators", "/api/v1/creators/{creator_id}"):
         responses = paths[p]["get"]["responses"]

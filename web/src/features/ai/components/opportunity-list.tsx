@@ -385,16 +385,32 @@ export function OpportunityTable({
                   {fullNumber(o.item_count)}
                 </TableCell>
                 <TableCell className='text-end'>
-                  {onInspect && (
-                    <Button
-                      variant='outline'
-                      size='sm'
-                      onClick={() => onInspect(o)}
-                    >
-                      <Eye aria-hidden />
-                      Inspect
+                  <div className='flex items-center justify-end gap-1'>
+                    {onInspect && (
+                      <Button
+                        variant='outline'
+                        size='sm'
+                        onClick={() => onInspect(o)}
+                      >
+                        <Eye aria-hidden />
+                        Inspect
+                      </Button>
+                    )}
+                    <Button asChild variant='ghost' size='sm'>
+                      <Link
+                        to='/ai/briefs'
+                        search={
+                          {
+                            ...matchSearch(o),
+                            opp: o.key,
+                          } as never
+                        }
+                      >
+                        <Sparkles aria-hidden />
+                        Studio
+                      </Link>
                     </Button>
-                  )}
+                  </div>
                 </TableCell>
               </TableRow>
             )
@@ -529,7 +545,10 @@ export function Opportunities({
                 </Link>
               </Button>
               <Button asChild variant='ghost' size='sm'>
-                <Link to='/ai/briefs' search={matching as never}>
+                <Link
+                  to='/ai/briefs'
+                  search={{ ...matching, opp: o.key } as never}
+                >
                   <Sparkles aria-hidden />
                   Open in Creative Studio
                 </Link>

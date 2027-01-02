@@ -34,6 +34,18 @@ export type AiOpportunities = Schemas['AIOpportunities']
 export type AiOpportunity = Schemas['Opportunity']
 export type AiOpportunityDetail = Schemas['AIOpportunityDetail']
 export type AiOpportunityFacetsResponse = Schemas['AIOpportunityFacetsResponse']
+export type AiCreativePackageResponse = Schemas['AICreativePackageResponse']
+export type CreativePackage = Schemas['CreativePackageOut']
+export type CreativeDirection = Schemas['CreativeDirectionOut']
+export type ProductionManifest = Schemas['ProductionManifestOut']
+export type ScriptPlan = Schemas['ScriptPlanOut']
+export type ScriptScene = Schemas['ScriptSceneOut']
+export type AudioDirection = Schemas['AudioDirectionOut']
+export type VisualDirection = Schemas['VisualDirectionOut']
+export type VisualSceneDirection = Schemas['VisualSceneDirectionOut']
+export type OriginalityReview = Schemas['OriginalityReviewOut']
+export type ChecklistItem = Schemas['ChecklistItemOut']
+export type ManifestValidation = Schemas['ManifestValidationOut']
 export type ObservationSeriesOut = Schemas['ObservationSeriesOut']
 export type RadarSummary = Schemas['RadarSummaryOut']
 export type RadarFacets = Schemas['RadarFacetsOut']
@@ -55,6 +67,9 @@ export type AiOpportunitiesParams = NonNullable<
 >
 export type OpportunityDetailParams = NonNullable<
   paths['/api/v1/ai/opportunities/{opportunity_key}']['get']['parameters']['query']
+>
+export type CreativePackageParams = NonNullable<
+  paths['/api/v1/ai/opportunities/{opportunity_key}/creative-package']['get']['parameters']['query']
 >
 
 // `fetch` is looked up on every request (not captured once), so the page always uses the current one.

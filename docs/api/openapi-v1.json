@@ -134,6 +134,42 @@
         "title": "AICountries",
         "type": "object"
       },
+      "AICreativePackageResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "basis": {
+            "enum": [
+              "creator",
+              "discovery"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/CreativePackageOut"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/CorpusMeta"
+          },
+          "min_items": {
+            "title": "Min Items",
+            "type": "integer"
+          },
+          "persistence_note": {
+            "title": "Persistence Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "meta",
+          "basis",
+          "min_items",
+          "persistence_note",
+          "data"
+        ],
+        "title": "AICreativePackageResponse",
+        "type": "object"
+      },
       "AIOpportunities": {
         "additionalProperties": false,
         "properties": {
@@ -690,6 +726,40 @@
         "title": "AIVideo",
         "type": "object"
       },
+      "ArrangementSectionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "end_second": {
+            "title": "End Second",
+            "type": "integer"
+          },
+          "energy": {
+            "title": "Energy",
+            "type": "string"
+          },
+          "section": {
+            "title": "Section",
+            "type": "string"
+          },
+          "start_second": {
+            "title": "Start Second",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "section",
+          "energy",
+          "description",
+          "start_second",
+          "end_second"
+        ],
+        "title": "ArrangementSectionOut",
+        "type": "object"
+      },
       "Assessment": {
         "additionalProperties": false,
         "description": "Dimension-level assessment; the dimensions are never combined into a score.",
@@ -728,6 +798,213 @@
           "note"
         ],
         "title": "Assessment",
+        "type": "object"
+      },
+      "AssetRequirementOut": {
+        "additionalProperties": false,
+        "properties": {
+          "aspect_ratio": {
+            "enum": [
+              "16:9",
+              "9:16",
+              "1:1"
+            ],
+            "title": "Aspect Ratio",
+            "type": "string"
+          },
+          "asset_id": {
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "asset_type": {
+            "title": "Asset Type",
+            "type": "string"
+          },
+          "license_check_required": {
+            "title": "License Check Required",
+            "type": "boolean"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "scene_numbers": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Scene Numbers",
+            "type": "array"
+          },
+          "specification": {
+            "title": "Specification",
+            "type": "string"
+          }
+        },
+        "required": [
+          "asset_id",
+          "asset_type",
+          "scene_numbers",
+          "quantity",
+          "aspect_ratio",
+          "specification",
+          "license_check_required"
+        ],
+        "title": "AssetRequirementOut",
+        "type": "object"
+      },
+      "AudioDirectionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "applicable": {
+            "title": "Applicable",
+            "type": "boolean"
+          },
+          "arrangement_sections": {
+            "items": {
+              "$ref": "#/components/schemas/ArrangementSectionOut"
+            },
+            "title": "Arrangement Sections",
+            "type": "array"
+          },
+          "emotional_progression": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Emotional Progression",
+            "type": "array"
+          },
+          "genre_direction": {
+            "title": "Genre Direction",
+            "type": "string"
+          },
+          "instrumentation": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Instrumentation",
+            "type": "array"
+          },
+          "mixing_considerations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Mixing Considerations",
+            "type": "array"
+          },
+          "mood": {
+            "title": "Mood",
+            "type": "string"
+          },
+          "music_rules_version": {
+            "title": "Music Rules Version",
+            "type": "string"
+          },
+          "observed_style_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Observed Style Counts",
+            "type": "object"
+          },
+          "observed_vocal_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Observed Vocal Counts",
+            "type": "object"
+          },
+          "rights_note": {
+            "title": "Rights Note",
+            "type": "string"
+          },
+          "scene_music_cues": {
+            "items": {
+              "$ref": "#/components/schemas/SceneMusicCueOut"
+            },
+            "title": "Scene Music Cues",
+            "type": "array"
+          },
+          "sound_effects_and_ambience": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sound Effects And Ambience",
+            "type": "array"
+          },
+          "style_targets": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Style Targets",
+            "type": "array"
+          },
+          "template_version": {
+            "title": "Template Version",
+            "type": "string"
+          },
+          "tempo_bpm_max": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tempo Bpm Max"
+          },
+          "tempo_bpm_min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tempo Bpm Min"
+          },
+          "vocal_direction": {
+            "title": "Vocal Direction",
+            "type": "string"
+          },
+          "vocal_target": {
+            "enum": [
+              "VOCAL",
+              "INSTRUMENTAL",
+              "UNKNOWN"
+            ],
+            "title": "Vocal Target",
+            "type": "string"
+          },
+          "voiceover_requirements": {
+            "title": "Voiceover Requirements",
+            "type": "string"
+          }
+        },
+        "required": [
+          "applicable",
+          "vocal_target",
+          "style_targets",
+          "observed_vocal_counts",
+          "observed_style_counts",
+          "mood",
+          "emotional_progression",
+          "genre_direction",
+          "tempo_bpm_min",
+          "tempo_bpm_max",
+          "instrumentation",
+          "vocal_direction",
+          "arrangement_sections",
+          "scene_music_cues",
+          "sound_effects_and_ambience",
+          "voiceover_requirements",
+          "mixing_considerations",
+          "rights_note",
+          "music_rules_version",
+          "template_version"
+        ],
+        "title": "AudioDirectionOut",
         "type": "object"
       },
       "CapabilitiesOut": {
@@ -833,6 +1110,55 @@
           "required"
         ],
         "title": "CheckOut",
+        "type": "object"
+      },
+      "ChecklistItemOut": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "requires_human_review": {
+            "title": "Requires Human Review",
+            "type": "boolean"
+          },
+          "review_guidance": {
+            "title": "Review Guidance",
+            "type": "string"
+          },
+          "risk_level": {
+            "enum": [
+              "low",
+              "moderate",
+              "high"
+            ],
+            "title": "Risk Level",
+            "type": "string"
+          },
+          "statement": {
+            "title": "Statement",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "confirmed",
+              "not_applicable"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "statement",
+          "review_guidance",
+          "risk_level",
+          "requires_human_review",
+          "status"
+        ],
+        "title": "ChecklistItemOut",
         "type": "object"
       },
       "CompetitionOut": {
@@ -1472,6 +1798,381 @@
         "title": "CreativeBrief",
         "type": "object"
       },
+      "CreativeDirectionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "assumptions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Assumptions",
+            "type": "array"
+          },
+          "audience_need": {
+            "title": "Audience Need",
+            "type": "string"
+          },
+          "content_objective": {
+            "title": "Content Objective",
+            "type": "string"
+          },
+          "core_premise": {
+            "title": "Core Premise",
+            "type": "string"
+          },
+          "differentiation_strategy": {
+            "title": "Differentiation Strategy",
+            "type": "string"
+          },
+          "direction_id": {
+            "title": "Direction Id",
+            "type": "string"
+          },
+          "evidence_limitations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Evidence Limitations",
+            "type": "array"
+          },
+          "format_kind": {
+            "enum": [
+              "music_video",
+              "music_audio",
+              "soundtrack_video",
+              "story_animation",
+              "explainer",
+              "general_video"
+            ],
+            "title": "Format Kind",
+            "type": "string"
+          },
+          "format_type": {
+            "enum": [
+              "short_form",
+              "long_form",
+              "live",
+              "unknown"
+            ],
+            "title": "Format Type",
+            "type": "string"
+          },
+          "genre": {
+            "title": "Genre",
+            "type": "string"
+          },
+          "intended_audience": {
+            "title": "Intended Audience",
+            "type": "string"
+          },
+          "is_cautious_fallback": {
+            "title": "Is Cautious Fallback",
+            "type": "boolean"
+          },
+          "language_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language Code"
+          },
+          "mood": {
+            "title": "Mood",
+            "type": "string"
+          },
+          "observed_patterns": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Observed Patterns",
+            "type": "array"
+          },
+          "opportunity_relevance": {
+            "title": "Opportunity Relevance",
+            "type": "string"
+          },
+          "originality_thesis": {
+            "title": "Originality Thesis",
+            "type": "string"
+          },
+          "production_complexity": {
+            "enum": [
+              "lower",
+              "moderate",
+              "higher",
+              "unknown"
+            ],
+            "title": "Production Complexity",
+            "type": "string"
+          },
+          "required_assets": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Required Assets",
+            "type": "array"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "template_version": {
+            "title": "Template Version",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "tone": {
+            "title": "Tone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "direction_id",
+          "slug",
+          "title",
+          "core_premise",
+          "audience_need",
+          "intended_audience",
+          "opportunity_relevance",
+          "observed_patterns",
+          "originality_thesis",
+          "format_kind",
+          "language_code",
+          "format_type",
+          "tone",
+          "mood",
+          "genre",
+          "content_objective",
+          "differentiation_strategy",
+          "production_complexity",
+          "required_assets",
+          "assumptions",
+          "evidence_limitations",
+          "is_cautious_fallback",
+          "template_version"
+        ],
+        "title": "CreativeDirectionOut",
+        "type": "object"
+      },
+      "CreativePackageOut": {
+        "additionalProperties": false,
+        "properties": {
+          "alternative_directions": {
+            "items": {
+              "$ref": "#/components/schemas/CreativeDirectionOut"
+            },
+            "title": "Alternative Directions",
+            "type": "array"
+          },
+          "aspect_ratio": {
+            "enum": [
+              "16:9",
+              "9:16",
+              "1:1"
+            ],
+            "title": "Aspect Ratio",
+            "type": "string"
+          },
+          "audio_direction": {
+            "$ref": "#/components/schemas/AudioDirectionOut"
+          },
+          "category": {
+            "enum": [
+              "AI_MUSIC_VIDEO",
+              "AI_MUSIC_AUDIO",
+              "AI_VIDEO_WITH_MUSIC",
+              "AI_NORMAL_VIDEO",
+              "NORMAL_NON_AI",
+              "UNKNOWN"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "country_basis": {
+            "enum": [
+              "creator",
+              "discovery"
+            ],
+            "title": "Country Basis",
+            "type": "string"
+          },
+          "creator_country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Creator Country"
+          },
+          "data_origin": {
+            "enum": [
+              "real_provider_data",
+              "demo",
+              "test"
+            ],
+            "title": "Data Origin",
+            "type": "string"
+          },
+          "discovery_country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discovery Country"
+          },
+          "evidence_snapshot": {
+            "$ref": "#/components/schemas/EvidenceSnapshotOut"
+          },
+          "format_type": {
+            "enum": [
+              "short_form",
+              "long_form",
+              "live",
+              "unknown"
+            ],
+            "title": "Format Type",
+            "type": "string"
+          },
+          "generated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generated At"
+          },
+          "generation_method": {
+            "const": "deterministic_template",
+            "title": "Generation Method",
+            "type": "string"
+          },
+          "language_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language Code"
+          },
+          "manifest": {
+            "$ref": "#/components/schemas/ProductionManifestOut"
+          },
+          "manifest_schema_version": {
+            "const": "production-manifest/1.0.0",
+            "title": "Manifest Schema Version",
+            "type": "string"
+          },
+          "opportunity_key": {
+            "title": "Opportunity Key",
+            "type": "string"
+          },
+          "opportunity_theme": {
+            "title": "Opportunity Theme",
+            "type": "string"
+          },
+          "originality_review": {
+            "$ref": "#/components/schemas/OriginalityReviewOut"
+          },
+          "package_id": {
+            "title": "Package Id",
+            "type": "string"
+          },
+          "package_version": {
+            "title": "Package Version",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": "creative-package/1.0.0",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "script_plan": {
+            "$ref": "#/components/schemas/ScriptPlanOut"
+          },
+          "selected_direction": {
+            "$ref": "#/components/schemas/CreativeDirectionOut"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "needs_review",
+              "validated",
+              "invalid"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "target_duration_seconds": {
+            "title": "Target Duration Seconds",
+            "type": "integer"
+          },
+          "template_versions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Template Versions",
+            "type": "object"
+          },
+          "validation": {
+            "$ref": "#/components/schemas/ManifestValidationOut"
+          },
+          "visual_direction": {
+            "$ref": "#/components/schemas/VisualDirectionOut"
+          }
+        },
+        "required": [
+          "schema_version",
+          "manifest_schema_version",
+          "package_id",
+          "package_version",
+          "opportunity_key",
+          "category",
+          "format_type",
+          "language_code",
+          "creator_country",
+          "discovery_country",
+          "country_basis",
+          "opportunity_theme",
+          "target_duration_seconds",
+          "aspect_ratio",
+          "status",
+          "generation_method",
+          "template_versions",
+          "generated_at",
+          "data_origin",
+          "evidence_snapshot",
+          "alternative_directions",
+          "selected_direction",
+          "script_plan",
+          "audio_direction",
+          "visual_direction",
+          "originality_review",
+          "manifest",
+          "validation"
+        ],
+        "title": "CreativePackageOut",
+        "type": "object"
+      },
       "CreatorDetail": {
         "additionalProperties": false,
         "properties": {
@@ -1803,6 +2504,216 @@
         "title": "EvidenceConfidenceOut",
         "type": "object"
       },
+      "EvidenceDimensionCompetitionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "distinct_creators": {
+            "title": "Distinct Creators",
+            "type": "integer"
+          },
+          "group_items": {
+            "title": "Group Items",
+            "type": "integer"
+          },
+          "level": {
+            "enum": [
+              "low",
+              "moderate",
+              "high"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "level",
+          "distinct_creators",
+          "group_items",
+          "reason"
+        ],
+        "title": "EvidenceDimensionCompetitionOut",
+        "type": "object"
+      },
+      "EvidenceDimensionConfidenceOut": {
+        "additionalProperties": false,
+        "properties": {
+          "completeness_ratio": {
+            "title": "Completeness Ratio",
+            "type": "number"
+          },
+          "factors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Factors",
+            "type": "array"
+          },
+          "level": {
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "strong_ai_evidence": {
+            "title": "Strong Ai Evidence",
+            "type": "integer"
+          },
+          "supporting_items": {
+            "title": "Supporting Items",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "level",
+          "strong_ai_evidence",
+          "supporting_items",
+          "completeness_ratio",
+          "factors"
+        ],
+        "title": "EvidenceDimensionConfidenceOut",
+        "type": "object"
+      },
+      "EvidenceDimensionFreshnessOut": {
+        "additionalProperties": false,
+        "properties": {
+          "level": {
+            "enum": [
+              "fresh",
+              "recent",
+              "established",
+              "unknown"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "level",
+          "reason"
+        ],
+        "title": "EvidenceDimensionFreshnessOut",
+        "type": "object"
+      },
+      "EvidenceDimensionMomentumOut": {
+        "additionalProperties": false,
+        "properties": {
+          "eligible_items": {
+            "title": "Eligible Items",
+            "type": "integer"
+          },
+          "evidence_label": {
+            "enum": [
+              "strong_historical_evidence",
+              "moderate_historical_evidence",
+              "limited_historical_evidence",
+              "insufficient_evidence"
+            ],
+            "title": "Evidence Label",
+            "type": "string"
+          },
+          "level": {
+            "enum": [
+              "not_enough_data",
+              "observed_delta"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "total_items": {
+            "title": "Total Items",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "level",
+          "evidence_label",
+          "eligible_items",
+          "total_items",
+          "reason"
+        ],
+        "title": "EvidenceDimensionMomentumOut",
+        "type": "object"
+      },
+      "EvidenceDimensionReproducibilityOut": {
+        "additionalProperties": false,
+        "properties": {
+          "difficulty_basis": {
+            "title": "Difficulty Basis",
+            "type": "string"
+          },
+          "level": {
+            "const": "owner_assessment_required",
+            "title": "Level",
+            "type": "string"
+          },
+          "production_difficulty": {
+            "enum": [
+              "lower",
+              "moderate",
+              "higher",
+              "unknown"
+            ],
+            "title": "Production Difficulty",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "level",
+          "production_difficulty",
+          "difficulty_basis",
+          "reason"
+        ],
+        "title": "EvidenceDimensionReproducibilityOut",
+        "type": "object"
+      },
+      "EvidenceDimensionsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "competition": {
+            "$ref": "#/components/schemas/EvidenceDimensionCompetitionOut"
+          },
+          "evidence_confidence": {
+            "$ref": "#/components/schemas/EvidenceDimensionConfidenceOut"
+          },
+          "freshness": {
+            "$ref": "#/components/schemas/EvidenceDimensionFreshnessOut"
+          },
+          "momentum": {
+            "$ref": "#/components/schemas/EvidenceDimensionMomentumOut"
+          },
+          "reproducibility": {
+            "$ref": "#/components/schemas/EvidenceDimensionReproducibilityOut"
+          }
+        },
+        "required": [
+          "momentum",
+          "freshness",
+          "competition",
+          "evidence_confidence",
+          "reproducibility"
+        ],
+        "title": "EvidenceDimensionsOut",
+        "type": "object"
+      },
       "EvidenceItem": {
         "additionalProperties": false,
         "properties": {
@@ -1893,6 +2804,197 @@
           "category"
         ],
         "title": "EvidenceItem",
+        "type": "object"
+      },
+      "EvidenceSnapshotOut": {
+        "additionalProperties": false,
+        "properties": {
+          "assessment_method_version": {
+            "title": "Assessment Method Version",
+            "type": "string"
+          },
+          "category": {
+            "enum": [
+              "AI_MUSIC_VIDEO",
+              "AI_MUSIC_AUDIO",
+              "AI_VIDEO_WITH_MUSIC",
+              "AI_NORMAL_VIDEO",
+              "NORMAL_NON_AI",
+              "UNKNOWN"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "classifier_version": {
+            "title": "Classifier Version",
+            "type": "string"
+          },
+          "country_basis": {
+            "enum": [
+              "creator",
+              "discovery"
+            ],
+            "title": "Country Basis",
+            "type": "string"
+          },
+          "country_note": {
+            "title": "Country Note",
+            "type": "string"
+          },
+          "creator_country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Creator Country"
+          },
+          "data_origin": {
+            "enum": [
+              "real_provider_data",
+              "demo",
+              "test"
+            ],
+            "title": "Data Origin",
+            "type": "string"
+          },
+          "dimensions": {
+            "$ref": "#/components/schemas/EvidenceDimensionsOut"
+          },
+          "discovery_country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discovery Country"
+          },
+          "distinct_creator_count": {
+            "title": "Distinct Creator Count",
+            "type": "integer"
+          },
+          "evidence_retention_note": {
+            "title": "Evidence Retention Note",
+            "type": "string"
+          },
+          "format_note": {
+            "title": "Format Note",
+            "type": "string"
+          },
+          "format_type": {
+            "enum": [
+              "short_form",
+              "long_form",
+              "live",
+              "unknown"
+            ],
+            "title": "Format Type",
+            "type": "string"
+          },
+          "language_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language Code"
+          },
+          "lifecycle_method_version": {
+            "title": "Lifecycle Method Version",
+            "type": "string"
+          },
+          "lifecycle_stage": {
+            "enum": [
+              "emerging",
+              "developing",
+              "established",
+              "cooling",
+              "insufficient_evidence"
+            ],
+            "title": "Lifecycle Stage",
+            "type": "string"
+          },
+          "limitations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Limitations",
+            "type": "array"
+          },
+          "music_rules_version": {
+            "title": "Music Rules Version",
+            "type": "string"
+          },
+          "observation_source_status": {
+            "enum": [
+              "not_requested",
+              "unavailable",
+              "partial",
+              "available"
+            ],
+            "title": "Observation Source Status",
+            "type": "string"
+          },
+          "opportunity_key": {
+            "title": "Opportunity Key",
+            "type": "string"
+          },
+          "opportunity_title": {
+            "title": "Opportunity Title",
+            "type": "string"
+          },
+          "recurring_themes": {
+            "items": {
+              "$ref": "#/components/schemas/Theme"
+            },
+            "title": "Recurring Themes",
+            "type": "array"
+          },
+          "supporting_item_count": {
+            "title": "Supporting Item Count",
+            "type": "integer"
+          },
+          "validation_note": {
+            "title": "Validation Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "opportunity_key",
+          "opportunity_title",
+          "category",
+          "format_type",
+          "format_note",
+          "language_code",
+          "creator_country",
+          "discovery_country",
+          "country_basis",
+          "country_note",
+          "supporting_item_count",
+          "distinct_creator_count",
+          "lifecycle_stage",
+          "recurring_themes",
+          "dimensions",
+          "observation_source_status",
+          "data_origin",
+          "classifier_version",
+          "music_rules_version",
+          "assessment_method_version",
+          "lifecycle_method_version",
+          "validation_note",
+          "evidence_retention_note",
+          "limitations"
+        ],
+        "title": "EvidenceSnapshotOut",
         "type": "object"
       },
       "FilterOut": {
@@ -2114,6 +3216,314 @@
         "title": "FreshnessOut",
         "type": "object"
       },
+      "GenFfmpegInstructionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "aspect_ratio": {
+            "enum": [
+              "16:9",
+              "9:16",
+              "1:1"
+            ],
+            "title": "Aspect Ratio",
+            "type": "string"
+          },
+          "container": {
+            "title": "Container",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "guidance": {
+            "title": "Guidance",
+            "type": "string"
+          },
+          "loudness_target_lufs": {
+            "title": "Loudness Target Lufs",
+            "type": "number"
+          },
+          "target_duration_seconds": {
+            "title": "Target Duration Seconds",
+            "type": "integer"
+          },
+          "true_peak_dbtp": {
+            "title": "True Peak Dbtp",
+            "type": "number"
+          }
+        },
+        "required": [
+          "enabled",
+          "container",
+          "aspect_ratio",
+          "target_duration_seconds",
+          "loudness_target_lufs",
+          "true_peak_dbtp",
+          "guidance"
+        ],
+        "title": "GenFfmpegInstructionOut",
+        "type": "object"
+      },
+      "GenImageInstructionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "aspect_ratio": {
+            "enum": [
+              "16:9",
+              "9:16",
+              "1:1"
+            ],
+            "title": "Aspect Ratio",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "guidance": {
+            "title": "Guidance",
+            "type": "string"
+          },
+          "keyframe_count": {
+            "title": "Keyframe Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enabled",
+          "aspect_ratio",
+          "keyframe_count",
+          "guidance"
+        ],
+        "title": "GenImageInstructionOut",
+        "type": "object"
+      },
+      "GenMotionInstructionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "captions_required": {
+            "title": "Captions Required",
+            "type": "boolean"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "guidance": {
+            "title": "Guidance",
+            "type": "string"
+          },
+          "language_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language Code"
+          }
+        },
+        "required": [
+          "enabled",
+          "captions_required",
+          "language_code",
+          "guidance"
+        ],
+        "title": "GenMotionInstructionOut",
+        "type": "object"
+      },
+      "GenMusicInstructionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "applicable": {
+            "title": "Applicable",
+            "type": "boolean"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "guidance": {
+            "title": "Guidance",
+            "type": "string"
+          },
+          "style_targets": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Style Targets",
+            "type": "array"
+          },
+          "tempo_bpm_max": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tempo Bpm Max"
+          },
+          "tempo_bpm_min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tempo Bpm Min"
+          },
+          "vocal_target": {
+            "enum": [
+              "VOCAL",
+              "INSTRUMENTAL",
+              "UNKNOWN"
+            ],
+            "title": "Vocal Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "applicable",
+          "vocal_target",
+          "style_targets",
+          "tempo_bpm_min",
+          "tempo_bpm_max",
+          "guidance"
+        ],
+        "title": "GenMusicInstructionOut",
+        "type": "object"
+      },
+      "GenVideoInstructionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "aspect_ratio": {
+            "enum": [
+              "16:9",
+              "9:16",
+              "1:1"
+            ],
+            "title": "Aspect Ratio",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "guidance": {
+            "title": "Guidance",
+            "type": "string"
+          },
+          "scene_count": {
+            "title": "Scene Count",
+            "type": "integer"
+          },
+          "target_duration_seconds": {
+            "title": "Target Duration Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enabled",
+          "target_duration_seconds",
+          "aspect_ratio",
+          "scene_count",
+          "guidance"
+        ],
+        "title": "GenVideoInstructionOut",
+        "type": "object"
+      },
+      "GenVoiceInstructionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "guidance": {
+            "title": "Guidance",
+            "type": "string"
+          },
+          "language_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language Code"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "required",
+          "mode",
+          "language_code",
+          "guidance"
+        ],
+        "title": "GenVoiceInstructionOut",
+        "type": "object"
+      },
+      "GenerationInstructionsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "ffmpeg_render": {
+            "$ref": "#/components/schemas/GenFfmpegInstructionOut"
+          },
+          "image_generation": {
+            "$ref": "#/components/schemas/GenImageInstructionOut"
+          },
+          "motion_graphics": {
+            "$ref": "#/components/schemas/GenMotionInstructionOut"
+          },
+          "music_audio": {
+            "$ref": "#/components/schemas/GenMusicInstructionOut"
+          },
+          "phase4_execution_only": {
+            "title": "Phase4 Execution Only",
+            "type": "boolean"
+          },
+          "vendor_neutral": {
+            "title": "Vendor Neutral",
+            "type": "boolean"
+          },
+          "video_generation": {
+            "$ref": "#/components/schemas/GenVideoInstructionOut"
+          },
+          "voice_tts": {
+            "$ref": "#/components/schemas/GenVoiceInstructionOut"
+          }
+        },
+        "required": [
+          "phase4_execution_only",
+          "vendor_neutral",
+          "video_generation",
+          "image_generation",
+          "motion_graphics",
+          "voice_tts",
+          "music_audio",
+          "ffmpeg_render"
+        ],
+        "title": "GenerationInstructionsOut",
+        "type": "object"
+      },
       "HealthOut": {
         "additionalProperties": false,
         "properties": {
@@ -2229,6 +3639,47 @@
           "limitations"
         ],
         "title": "LifecycleOut",
+        "type": "object"
+      },
+      "ManifestValidationOut": {
+        "additionalProperties": false,
+        "properties": {
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "needs_review",
+              "validated",
+              "invalid"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "valid": {
+            "title": "Valid",
+            "type": "boolean"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "valid",
+          "errors",
+          "warnings",
+          "status"
+        ],
+        "title": "ManifestValidationOut",
         "type": "object"
       },
       "MetricOut": {
@@ -3101,6 +4552,62 @@
         "title": "OpportunityExplanationOut",
         "type": "object"
       },
+      "OriginalityReviewOut": {
+        "additionalProperties": false,
+        "properties": {
+          "automated_similarity_checked": {
+            "title": "Automated Similarity Checked",
+            "type": "boolean"
+          },
+          "checklist": {
+            "items": {
+              "$ref": "#/components/schemas/ChecklistItemOut"
+            },
+            "title": "Checklist",
+            "type": "array"
+          },
+          "disclaimer": {
+            "title": "Disclaimer",
+            "type": "string"
+          },
+          "human_review_required": {
+            "title": "Human Review Required",
+            "type": "boolean"
+          },
+          "legal_clearance_claimed": {
+            "title": "Legal Clearance Claimed",
+            "type": "boolean"
+          },
+          "overall_status": {
+            "enum": [
+              "draft",
+              "needs_review",
+              "validated",
+              "invalid"
+            ],
+            "title": "Overall Status",
+            "type": "string"
+          },
+          "risk_warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Risk Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "checklist",
+          "risk_warnings",
+          "overall_status",
+          "human_review_required",
+          "legal_clearance_claimed",
+          "automated_similarity_checked",
+          "disclaimer"
+        ],
+        "title": "OriginalityReviewOut",
+        "type": "object"
+      },
       "PageMeta": {
         "additionalProperties": false,
         "properties": {
@@ -3306,6 +4813,216 @@
           "capabilities"
         ],
         "title": "PlatformOut",
+        "type": "object"
+      },
+      "ProductionManifestOut": {
+        "additionalProperties": false,
+        "properties": {
+          "aspect_ratio": {
+            "enum": [
+              "16:9",
+              "9:16",
+              "1:1"
+            ],
+            "title": "Aspect Ratio",
+            "type": "string"
+          },
+          "asset_requirements": {
+            "items": {
+              "$ref": "#/components/schemas/AssetRequirementOut"
+            },
+            "title": "Asset Requirements",
+            "type": "array"
+          },
+          "assumptions_and_limitations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Assumptions And Limitations",
+            "type": "array"
+          },
+          "audio_direction": {
+            "$ref": "#/components/schemas/AudioDirectionOut"
+          },
+          "category": {
+            "enum": [
+              "AI_MUSIC_VIDEO",
+              "AI_MUSIC_AUDIO",
+              "AI_VIDEO_WITH_MUSIC",
+              "AI_NORMAL_VIDEO",
+              "NORMAL_NON_AI",
+              "UNKNOWN"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "country_basis": {
+            "enum": [
+              "creator",
+              "discovery"
+            ],
+            "title": "Country Basis",
+            "type": "string"
+          },
+          "creative_direction_id": {
+            "title": "Creative Direction Id",
+            "type": "string"
+          },
+          "creative_direction_title": {
+            "title": "Creative Direction Title",
+            "type": "string"
+          },
+          "creator_country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Creator Country"
+          },
+          "discovery_country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discovery Country"
+          },
+          "evidence_and_provenance": {
+            "$ref": "#/components/schemas/EvidenceSnapshotOut"
+          },
+          "format_type": {
+            "enum": [
+              "short_form",
+              "long_form",
+              "live",
+              "unknown"
+            ],
+            "title": "Format Type",
+            "type": "string"
+          },
+          "generated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generated At"
+          },
+          "generation_instructions": {
+            "$ref": "#/components/schemas/GenerationInstructionsOut"
+          },
+          "generation_method": {
+            "const": "deterministic_template",
+            "title": "Generation Method",
+            "type": "string"
+          },
+          "language_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language Code"
+          },
+          "opportunity_key": {
+            "title": "Opportunity Key",
+            "type": "string"
+          },
+          "opportunity_theme": {
+            "title": "Opportunity Theme",
+            "type": "string"
+          },
+          "originality_and_rights": {
+            "$ref": "#/components/schemas/OriginalityReviewOut"
+          },
+          "package_id": {
+            "title": "Package Id",
+            "type": "string"
+          },
+          "package_version": {
+            "title": "Package Version",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": "production-manifest/1.0.0",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "script": {
+            "$ref": "#/components/schemas/ScriptPlanOut"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "needs_review",
+              "validated",
+              "invalid"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "target_duration_seconds": {
+            "title": "Target Duration Seconds",
+            "type": "integer"
+          },
+          "template_versions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Template Versions",
+            "type": "object"
+          },
+          "visual_direction": {
+            "$ref": "#/components/schemas/VisualDirectionOut"
+          },
+          "voice_requirements": {
+            "$ref": "#/components/schemas/VoiceRequirementsOut"
+          }
+        },
+        "required": [
+          "schema_version",
+          "package_id",
+          "package_version",
+          "opportunity_key",
+          "creative_direction_id",
+          "creative_direction_title",
+          "generation_method",
+          "template_versions",
+          "generated_at",
+          "status",
+          "category",
+          "format_type",
+          "language_code",
+          "creator_country",
+          "discovery_country",
+          "country_basis",
+          "opportunity_theme",
+          "target_duration_seconds",
+          "aspect_ratio",
+          "script",
+          "visual_direction",
+          "audio_direction",
+          "voice_requirements",
+          "asset_requirements",
+          "generation_instructions",
+          "originality_and_rights",
+          "evidence_and_provenance",
+          "assumptions_and_limitations"
+        ],
+        "title": "ProductionManifestOut",
         "type": "object"
       },
       "RadarFacetsOut": {
@@ -3571,6 +5288,304 @@
           "reason"
         ],
         "title": "ReproducibilityOut",
+        "type": "object"
+      },
+      "SceneMusicCueOut": {
+        "additionalProperties": false,
+        "properties": {
+          "cue_type": {
+            "title": "Cue Type",
+            "type": "string"
+          },
+          "end_second": {
+            "title": "End Second",
+            "type": "integer"
+          },
+          "energy_level": {
+            "title": "Energy Level",
+            "type": "string"
+          },
+          "music_cue": {
+            "title": "Music Cue",
+            "type": "string"
+          },
+          "scene_number": {
+            "title": "Scene Number",
+            "type": "integer"
+          },
+          "sfx_cue": {
+            "title": "Sfx Cue",
+            "type": "string"
+          },
+          "start_second": {
+            "title": "Start Second",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "scene_number",
+          "start_second",
+          "end_second",
+          "cue_type",
+          "music_cue",
+          "energy_level",
+          "sfx_cue"
+        ],
+        "title": "SceneMusicCueOut",
+        "type": "object"
+      },
+      "ScriptBeatOut": {
+        "additionalProperties": false,
+        "properties": {
+          "beat_number": {
+            "title": "Beat Number",
+            "type": "integer"
+          },
+          "duration_seconds": {
+            "title": "Duration Seconds",
+            "type": "integer"
+          },
+          "end_second": {
+            "title": "End Second",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "purpose": {
+            "title": "Purpose",
+            "type": "string"
+          },
+          "scene_number": {
+            "title": "Scene Number",
+            "type": "integer"
+          },
+          "start_second": {
+            "title": "Start Second",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "beat_number",
+          "scene_number",
+          "name",
+          "purpose",
+          "start_second",
+          "end_second",
+          "duration_seconds"
+        ],
+        "title": "ScriptBeatOut",
+        "type": "object"
+      },
+      "ScriptPlanOut": {
+        "additionalProperties": false,
+        "properties": {
+          "beats": {
+            "items": {
+              "$ref": "#/components/schemas/ScriptBeatOut"
+            },
+            "title": "Beats",
+            "type": "array"
+          },
+          "creator_country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Creator Country"
+          },
+          "cta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cta"
+          },
+          "discovery_country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discovery Country"
+          },
+          "ending": {
+            "title": "Ending",
+            "type": "string"
+          },
+          "format_type": {
+            "enum": [
+              "short_form",
+              "long_form",
+              "live",
+              "unknown"
+            ],
+            "title": "Format Type",
+            "type": "string"
+          },
+          "hook_concept": {
+            "title": "Hook Concept",
+            "type": "string"
+          },
+          "hook_window_seconds": {
+            "title": "Hook Window Seconds",
+            "type": "integer"
+          },
+          "language_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language Code"
+          },
+          "language_note": {
+            "title": "Language Note",
+            "type": "string"
+          },
+          "narrative_structure": {
+            "title": "Narrative Structure",
+            "type": "string"
+          },
+          "native_quality_verified": {
+            "title": "Native Quality Verified",
+            "type": "boolean"
+          },
+          "originality_note": {
+            "title": "Originality Note",
+            "type": "string"
+          },
+          "scenes": {
+            "items": {
+              "$ref": "#/components/schemas/ScriptSceneOut"
+            },
+            "title": "Scenes",
+            "type": "array"
+          },
+          "synopsis": {
+            "title": "Synopsis",
+            "type": "string"
+          },
+          "target_duration_seconds": {
+            "title": "Target Duration Seconds",
+            "type": "integer"
+          },
+          "template_version": {
+            "title": "Template Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "synopsis",
+          "hook_concept",
+          "hook_window_seconds",
+          "narrative_structure",
+          "beats",
+          "scenes",
+          "ending",
+          "cta",
+          "target_duration_seconds",
+          "format_type",
+          "language_code",
+          "language_note",
+          "native_quality_verified",
+          "creator_country",
+          "discovery_country",
+          "originality_note",
+          "template_version"
+        ],
+        "title": "ScriptPlanOut",
+        "type": "object"
+      },
+      "ScriptSceneOut": {
+        "additionalProperties": false,
+        "properties": {
+          "audio_music_cue": {
+            "title": "Audio Music Cue",
+            "type": "string"
+          },
+          "dialogue": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dialogue"
+          },
+          "duration_seconds": {
+            "title": "Duration Seconds",
+            "type": "integer"
+          },
+          "end_second": {
+            "title": "End Second",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "notes": {
+            "title": "Notes",
+            "type": "string"
+          },
+          "purpose": {
+            "title": "Purpose",
+            "type": "string"
+          },
+          "scene_number": {
+            "title": "Scene Number",
+            "type": "integer"
+          },
+          "start_second": {
+            "title": "Start Second",
+            "type": "integer"
+          },
+          "transition": {
+            "title": "Transition",
+            "type": "string"
+          },
+          "visual_action": {
+            "title": "Visual Action",
+            "type": "string"
+          },
+          "voiceover": {
+            "title": "Voiceover",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scene_number",
+          "label",
+          "purpose",
+          "duration_seconds",
+          "start_second",
+          "end_second",
+          "voiceover",
+          "dialogue",
+          "visual_action",
+          "audio_music_cue",
+          "transition",
+          "notes"
+        ],
+        "title": "ScriptSceneOut",
         "type": "object"
       },
       "SortOut": {
@@ -3931,6 +5946,217 @@
           "comments"
         ],
         "title": "VideoMetrics",
+        "type": "object"
+      },
+      "VisualDirectionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "aspect_ratio": {
+            "enum": [
+              "16:9",
+              "9:16",
+              "1:1"
+            ],
+            "title": "Aspect Ratio",
+            "type": "string"
+          },
+          "asset_requirements": {
+            "items": {
+              "$ref": "#/components/schemas/AssetRequirementOut"
+            },
+            "title": "Asset Requirements",
+            "type": "array"
+          },
+          "character_consistency_note": {
+            "title": "Character Consistency Note",
+            "type": "string"
+          },
+          "color_script": {
+            "title": "Color Script",
+            "type": "string"
+          },
+          "disclosure_reminder": {
+            "title": "Disclosure Reminder",
+            "type": "string"
+          },
+          "rights_note": {
+            "title": "Rights Note",
+            "type": "string"
+          },
+          "scenes": {
+            "items": {
+              "$ref": "#/components/schemas/VisualSceneDirectionOut"
+            },
+            "title": "Scenes",
+            "type": "array"
+          },
+          "style_summary": {
+            "title": "Style Summary",
+            "type": "string"
+          },
+          "template_version": {
+            "title": "Template Version",
+            "type": "string"
+          },
+          "typography_and_captions": {
+            "title": "Typography And Captions",
+            "type": "string"
+          },
+          "visual_identity_note": {
+            "title": "Visual Identity Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "aspect_ratio",
+          "style_summary",
+          "visual_identity_note",
+          "character_consistency_note",
+          "color_script",
+          "typography_and_captions",
+          "disclosure_reminder",
+          "scenes",
+          "asset_requirements",
+          "rights_note",
+          "template_version"
+        ],
+        "title": "VisualDirectionOut",
+        "type": "object"
+      },
+      "VisualSceneDirectionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "animation_or_motion": {
+            "title": "Animation Or Motion",
+            "type": "string"
+          },
+          "audio_sync_cue": {
+            "title": "Audio Sync Cue",
+            "type": "string"
+          },
+          "camera_movement": {
+            "title": "Camera Movement",
+            "type": "string"
+          },
+          "color_palette": {
+            "title": "Color Palette",
+            "type": "string"
+          },
+          "composition_and_framing": {
+            "title": "Composition And Framing",
+            "type": "string"
+          },
+          "duration_seconds": {
+            "title": "Duration Seconds",
+            "type": "integer"
+          },
+          "lighting_and_atmosphere": {
+            "title": "Lighting And Atmosphere",
+            "type": "string"
+          },
+          "purpose": {
+            "title": "Purpose",
+            "type": "string"
+          },
+          "required_asset_types": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Required Asset Types",
+            "type": "array"
+          },
+          "scene_number": {
+            "title": "Scene Number",
+            "type": "integer"
+          },
+          "shot_type": {
+            "title": "Shot Type",
+            "type": "string"
+          },
+          "subject_and_action": {
+            "title": "Subject And Action",
+            "type": "string"
+          },
+          "text_or_captions": {
+            "title": "Text Or Captions",
+            "type": "string"
+          },
+          "transition_to_next": {
+            "title": "Transition To Next",
+            "type": "string"
+          },
+          "visual_description": {
+            "title": "Visual Description",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scene_number",
+          "duration_seconds",
+          "purpose",
+          "visual_description",
+          "shot_type",
+          "camera_movement",
+          "subject_and_action",
+          "composition_and_framing",
+          "lighting_and_atmosphere",
+          "color_palette",
+          "animation_or_motion",
+          "transition_to_next",
+          "required_asset_types",
+          "text_or_captions",
+          "audio_sync_cue"
+        ],
+        "title": "VisualSceneDirectionOut",
+        "type": "object"
+      },
+      "VoiceRequirementsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "authorized_consent_required": {
+            "title": "Authorized Consent Required",
+            "type": "boolean"
+          },
+          "language_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language Code"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "native_review_required": {
+            "title": "Native Review Required",
+            "type": "boolean"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "required",
+          "mode",
+          "language_code",
+          "native_review_required",
+          "authorized_consent_required",
+          "notes"
+        ],
+        "title": "VoiceRequirementsOut",
         "type": "object"
       }
     }
@@ -5617,6 +7843,260 @@
           }
         },
         "summary": "Full detail for one opportunity group, with optional per-item observation previews.",
+        "tags": [
+          "ai-intelligence"
+        ]
+      }
+    },
+    "/api/v1/ai/opportunities/{opportunity_key}/creative-package": {
+      "get": {
+        "operationId": "ai_opportunity_creative_package_api_v1_ai_opportunities__opportunity_key__creative_package_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "opportunity_key",
+            "required": true,
+            "schema": {
+              "title": "Opportunity Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "basis",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "creator",
+                    "discovery"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Basis"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "default": "30d",
+              "pattern": "^(all|[1-9][0-9]{0,3}[hd])$",
+              "title": "Period",
+              "type": "string"
+            }
+          },
+          {
+            "description": "AI statuses; default CONFIRMED_AI and LIKELY_AI",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "CONFIRMED_AI",
+                      "LIKELY_AI",
+                      "POSSIBLY_AI",
+                      "NOT_AI",
+                      "UNKNOWN"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "AI statuses; default CONFIRMED_AI and LIKELY_AI",
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_items",
+            "required": false,
+            "schema": {
+              "default": 3,
+              "maximum": 50,
+              "minimum": 2,
+              "title": "Min Items",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_observations",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Observations",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "strategy_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "pattern": "^[a-z0-9_-]{3,64}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Strategy Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "aspect_ratio",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "16:9",
+                    "9:16",
+                    "1:1"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Aspect Ratio"
+            }
+          },
+          {
+            "in": "query",
+            "name": "target_duration_seconds",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 3600,
+                  "minimum": 15,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Target Duration Seconds"
+            }
+          },
+          {
+            "in": "query",
+            "name": "platform",
+            "required": false,
+            "schema": {
+              "default": "youtube",
+              "enum": [
+                "youtube",
+                "instagram",
+                "tiktok"
+              ],
+              "title": "Platform",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AICreativePackageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unknown opportunity"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid or unsupported request"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The provider answered with something unusable"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The provider is unavailable"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The provider timed out"
+          }
+        },
+        "summary": "Deterministic Phase 3D creative package and Phase 4 production manifest for an opportunity.",
+        "tags": [
+          "ai-intelligence"
+        ]
+      }
+    },
+    "/api/v1/ai/schemas/production-manifest": {
+      "get": {
+        "operationId": "ai_production_manifest_schema_api_v1_ai_schemas_production_manifest_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "JSON Schema (Draft 2020-12) for the Phase 4 production-manifest/1.0.0 contract.",
         "tags": [
           "ai-intelligence"
         ]

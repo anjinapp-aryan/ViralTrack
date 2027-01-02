@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Check, Copy, ExternalLink, Loader2 } from 'lucide-react'
+import { Link } from '@tanstack/react-router'
+import { Check, Copy, ExternalLink, Loader2, Sparkles } from 'lucide-react'
 import type { AiOpportunity } from '@/lib/api/client'
 import {
   useAiOpportunityDetail,
@@ -428,7 +429,20 @@ export function OpportunityDetailDrawer({
                   <h3 className='text-sm font-semibold'>
                     4. Original creative directions
                   </h3>
-                  <CopyBriefButton o={o} />
+                  <div className='flex flex-wrap items-center gap-2'>
+                    <Button asChild size='sm'>
+                      <Link
+                        to='/ai/briefs'
+                        search={
+                          { opp: o.key, basis: o.country_basis } as never
+                        }
+                      >
+                        <Sparkles aria-hidden />
+                        Open in Creative Studio
+                      </Link>
+                    </Button>
+                    <CopyBriefButton o={o} />
+                  </div>
                 </div>
 
                 {exp?.original_creative_directions &&

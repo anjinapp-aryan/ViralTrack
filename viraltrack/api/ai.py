@@ -25,7 +25,7 @@ from fastapi import FastAPI, Query
 from viraltrack.api import schemas, serialize
 from viraltrack.domain import Capability, DataOrigin
 from viraltrack.domain.errors import NotFound, ProviderError, RateLimited, UnsupportedCapability
-from viraltrack.intelligence import corpus, opportunities
+from viraltrack.intelligence import corpus, opportunities, production_manifest
 from viraltrack.intelligence import momentum as momentum_rules
 from viraltrack.intelligence.classifier import CLASSIFIER_VERSION
 from viraltrack.intelligence.corpus import ClassifiedItem, Filters
@@ -604,6 +604,119 @@ def install(
             observation_previews=previews,
             observation_notes=obs_notes,
         )
+
+    @app.get(
+        "/api/v1/ai/opportunities/{opportunity_key}/creative-package",
+        response_model=schemas.AICreativePackageResponse,
+        summary="Deterministic Phase 3D creative package and Phase 4 production manifest for an opportunity.",
+        responses={
+            **errors,
+            404: {"model": schemas.ErrorOut, "description": "Unknown opportunity"},
+        },
+        tags=["ai-intelligence"],
+    )
+    def ai_opportunity_creative_package(
+        opportunity_key: str,
+        basis: Literal["creator", "discovery"] | None = Query(None),
+        period: str = Query("30d", pattern=PERIOD_PATTERN),
+        status: list[Status] | None = q_status(),
+        min_items: int = Query(opportunities.MIN_ITEMS_DEFAULT, ge=2, le=50),
+        include_observations: bool = Query(False),
+        strategy_id: str | None = Query(None, max_length=64, pattern=r"^[a-z0-9_-]{3,64}$"),
+        aspect_ratio: schemas.AspectRatioName | None = Query(None),
+        target_duration_seconds: int | None = Query(None, ge=15, le=3600),
+        platform: schemas.PlatformName = Query("youtube"),
+    ):
+        if not re.fullmatch(OPPORTUNITY_KEY_PATTERN, opportunity_key):
+            raise ValueError("invalid opportunity key")
+        if (
+            basis is not None
+            and opportunity_key.endswith(("|creator", "|discovery"))
+            and not opportunity_key.endswith(f"|{basis}")
+        ):
+            raise ValueError("basis does not match opportunity key")
+        if basis is not None:
+            effective_basis = basis
+        elif opportunity_key.endswith("|discovery"):
+            effective_basis = "discovery"
+        else:
+            effective_basis = "creator"
+
+        c = load(platform, period)
+        f = filters(status, None, None, None, None, None)
+        matching = corpus.apply(c.items, f)
+        eval_now = _eval_now(clock)
+        corpus_limit_reached = bool(c.meta.get("candidate_limit_reached", False))
+        found_base = opportunities.find(
+            matching,
+            effective_basis,
+            min_items,
+            now=eval_now,
+            corpus_limit_reached=corpus_limit_reached,
+        )
+        target = next((o for o in found_base if o.key == opportunity_key), None)
+        if target is None:
+            raise NotFound("youtube", opportunity_key)
+
+        obs_notes: list[str] = []
+        if include_observations:
+            group_members = [
+                i
+                for i in matching
+                if i.classification.category is target.category
+                and i.classification.format.format_type is target.format_type
+                and i.country.language_code == target.language_code
+                and (
+                    i.country.creator_country == target.country
+                    if effective_basis == "creator"
+                    else (
+                        target.country in i.country.discovery_countries
+                        if target.country is not None
+                        else not i.country.discovery_countries
+                    )
+                )
+            ]
+            video_momenta, obs_meta, obs_notes = _load_observations_for_items(
+                provider_for(platform), group_members, eval_now
+            )
+            found_with_obs = opportunities.find(
+                matching,
+                effective_basis,
+                min_items,
+                now=eval_now,
+                video_momenta=video_momenta,
+                observation_meta=obs_meta,
+                corpus_limit_reached=corpus_limit_reached,
+            )
+            target = next((o for o in found_with_obs if o.key == opportunity_key), target)
+
+        pkg = production_manifest.build_production_package(
+            target,
+            strategy_id=strategy_id,
+            aspect_ratio=aspect_ratio,
+            target_duration_seconds=target_duration_seconds,
+            data_origin=origin.value,
+            generated_at=eval_now,
+        )
+        meta = {**c.meta, "notes": [*c.meta["notes"], *obs_notes]}
+        return schemas.AICreativePackageResponse(
+            meta=schemas.CorpusMeta(**meta),
+            basis=effective_basis,
+            min_items=min_items,
+            persistence_note=(
+                "Generated on demand via read-only GET with deterministic templates (no LLM). "
+                "Nothing is stored on the server; save edits locally or export the Phase 4 JSON manifest."
+            ),
+            data=schemas.CreativePackageOut(**pkg),
+        )
+
+    @app.get(
+        "/api/v1/ai/schemas/production-manifest",
+        summary="JSON Schema (Draft 2020-12) for the Phase 4 production-manifest/1.0.0 contract.",
+        tags=["ai-intelligence"],
+    )
+    def ai_production_manifest_schema():
+        return schemas.ProductionManifestOut.model_json_schema()
 
 
 def _eval_now(clock: Callable[[], datetime]) -> datetime:

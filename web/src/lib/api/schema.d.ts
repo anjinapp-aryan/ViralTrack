@@ -89,6 +89,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ai/opportunities/{opportunity_key}/creative-package": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Deterministic Phase 3D creative package and Phase 4 production manifest for an opportunity. */
+        get: operations["ai_opportunity_creative_package_api_v1_ai_opportunities__opportunity_key__creative_package_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/schemas/production-manifest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** JSON Schema (Draft 2020-12) for the Phase 4 production-manifest/1.0.0 contract. */
+        get: operations["ai_production_manifest_schema_api_v1_ai_schemas_production_manifest_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ai/summary": {
         parameters: {
             query?: never;
@@ -329,6 +363,20 @@ export interface components {
             /** @description every matching item counted once, whatever its country and whatever `country` limits */
             worldwide: components["schemas"]["CorpusBreakdown"];
         };
+        /** AICreativePackageResponse */
+        AICreativePackageResponse: {
+            /**
+             * Basis
+             * @enum {string}
+             */
+            basis: "creator" | "discovery";
+            data: components["schemas"]["CreativePackageOut"];
+            meta: components["schemas"]["CorpusMeta"];
+            /** Min Items */
+            min_items: number;
+            /** Persistence Note */
+            persistence_note: string;
+        };
         /** AIOpportunities */
         AIOpportunities: {
             /**
@@ -555,6 +603,19 @@ export interface components {
             music: components["schemas"]["MusicOut"] | null;
             video: components["schemas"]["Video"];
         };
+        /** ArrangementSectionOut */
+        ArrangementSectionOut: {
+            /** Description */
+            description: string;
+            /** End Second */
+            end_second: number;
+            /** Energy */
+            energy: string;
+            /** Section */
+            section: string;
+            /** Start Second */
+            start_second: number;
+        };
         /**
          * Assessment
          * @description Dimension-level assessment; the dimensions are never combined into a score.
@@ -569,6 +630,76 @@ export interface components {
             /** Note */
             note: string;
             reproducibility: components["schemas"]["ReproducibilityOut"];
+        };
+        /** AssetRequirementOut */
+        AssetRequirementOut: {
+            /**
+             * Aspect Ratio
+             * @enum {string}
+             */
+            aspect_ratio: "16:9" | "9:16" | "1:1";
+            /** Asset Id */
+            asset_id: string;
+            /** Asset Type */
+            asset_type: string;
+            /** License Check Required */
+            license_check_required: boolean;
+            /** Quantity */
+            quantity: number;
+            /** Scene Numbers */
+            scene_numbers: number[];
+            /** Specification */
+            specification: string;
+        };
+        /** AudioDirectionOut */
+        AudioDirectionOut: {
+            /** Applicable */
+            applicable: boolean;
+            /** Arrangement Sections */
+            arrangement_sections: components["schemas"]["ArrangementSectionOut"][];
+            /** Emotional Progression */
+            emotional_progression: string[];
+            /** Genre Direction */
+            genre_direction: string;
+            /** Instrumentation */
+            instrumentation: string[];
+            /** Mixing Considerations */
+            mixing_considerations: string[];
+            /** Mood */
+            mood: string;
+            /** Music Rules Version */
+            music_rules_version: string;
+            /** Observed Style Counts */
+            observed_style_counts: {
+                [key: string]: number;
+            };
+            /** Observed Vocal Counts */
+            observed_vocal_counts: {
+                [key: string]: number;
+            };
+            /** Rights Note */
+            rights_note: string;
+            /** Scene Music Cues */
+            scene_music_cues: components["schemas"]["SceneMusicCueOut"][];
+            /** Sound Effects And Ambience */
+            sound_effects_and_ambience: string[];
+            /** Style Targets */
+            style_targets: string[];
+            /** Template Version */
+            template_version: string;
+            /** Tempo Bpm Max */
+            tempo_bpm_max: number | null;
+            /** Tempo Bpm Min */
+            tempo_bpm_min: number | null;
+            /** Vocal Direction */
+            vocal_direction: string;
+            /**
+             * Vocal Target
+             * @enum {string}
+             */
+            vocal_target: "VOCAL" | "INSTRUMENTAL" | "UNKNOWN";
+            /** Voiceover Requirements */
+            voiceover_requirements: string;
         };
         /** CapabilitiesOut */
         CapabilitiesOut: {
@@ -608,6 +739,27 @@ export interface components {
              * @enum {string}
              */
             status: "ok" | "unavailable" | "not_configured";
+        };
+        /** ChecklistItemOut */
+        ChecklistItemOut: {
+            /** Id */
+            id: string;
+            /** Requires Human Review */
+            requires_human_review: boolean;
+            /** Review Guidance */
+            review_guidance: string;
+            /**
+             * Risk Level
+             * @enum {string}
+             */
+            risk_level: "low" | "moderate" | "high";
+            /** Statement */
+            statement: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "confirmed" | "not_applicable";
         };
         /** CompetitionOut */
         CompetitionOut: {
@@ -863,6 +1015,144 @@ export interface components {
             /** Visual Direction */
             visual_direction: string;
         };
+        /** CreativeDirectionOut */
+        CreativeDirectionOut: {
+            /** Assumptions */
+            assumptions: string[];
+            /** Audience Need */
+            audience_need: string;
+            /** Content Objective */
+            content_objective: string;
+            /** Core Premise */
+            core_premise: string;
+            /** Differentiation Strategy */
+            differentiation_strategy: string;
+            /** Direction Id */
+            direction_id: string;
+            /** Evidence Limitations */
+            evidence_limitations: string[];
+            /**
+             * Format Kind
+             * @enum {string}
+             */
+            format_kind: "music_video" | "music_audio" | "soundtrack_video" | "story_animation" | "explainer" | "general_video";
+            /**
+             * Format Type
+             * @enum {string}
+             */
+            format_type: "short_form" | "long_form" | "live" | "unknown";
+            /** Genre */
+            genre: string;
+            /** Intended Audience */
+            intended_audience: string;
+            /** Is Cautious Fallback */
+            is_cautious_fallback: boolean;
+            /** Language Code */
+            language_code: string | null;
+            /** Mood */
+            mood: string;
+            /** Observed Patterns */
+            observed_patterns: string[];
+            /** Opportunity Relevance */
+            opportunity_relevance: string;
+            /** Originality Thesis */
+            originality_thesis: string;
+            /**
+             * Production Complexity
+             * @enum {string}
+             */
+            production_complexity: "lower" | "moderate" | "higher" | "unknown";
+            /** Required Assets */
+            required_assets: string[];
+            /** Slug */
+            slug: string;
+            /** Template Version */
+            template_version: string;
+            /** Title */
+            title: string;
+            /** Tone */
+            tone: string;
+        };
+        /** CreativePackageOut */
+        CreativePackageOut: {
+            /** Alternative Directions */
+            alternative_directions: components["schemas"]["CreativeDirectionOut"][];
+            /**
+             * Aspect Ratio
+             * @enum {string}
+             */
+            aspect_ratio: "16:9" | "9:16" | "1:1";
+            audio_direction: components["schemas"]["AudioDirectionOut"];
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "AI_MUSIC_VIDEO" | "AI_MUSIC_AUDIO" | "AI_VIDEO_WITH_MUSIC" | "AI_NORMAL_VIDEO" | "NORMAL_NON_AI" | "UNKNOWN";
+            /**
+             * Country Basis
+             * @enum {string}
+             */
+            country_basis: "creator" | "discovery";
+            /** Creator Country */
+            creator_country: string | null;
+            /**
+             * Data Origin
+             * @enum {string}
+             */
+            data_origin: "real_provider_data" | "demo" | "test";
+            /** Discovery Country */
+            discovery_country: string | null;
+            evidence_snapshot: components["schemas"]["EvidenceSnapshotOut"];
+            /**
+             * Format Type
+             * @enum {string}
+             */
+            format_type: "short_form" | "long_form" | "live" | "unknown";
+            /** Generated At */
+            generated_at: string | null;
+            /**
+             * Generation Method
+             * @constant
+             */
+            generation_method: "deterministic_template";
+            /** Language Code */
+            language_code: string | null;
+            manifest: components["schemas"]["ProductionManifestOut"];
+            /**
+             * Manifest Schema Version
+             * @constant
+             */
+            manifest_schema_version: "production-manifest/1.0.0";
+            /** Opportunity Key */
+            opportunity_key: string;
+            /** Opportunity Theme */
+            opportunity_theme: string;
+            originality_review: components["schemas"]["OriginalityReviewOut"];
+            /** Package Id */
+            package_id: string;
+            /** Package Version */
+            package_version: string;
+            /**
+             * Schema Version
+             * @constant
+             */
+            schema_version: "creative-package/1.0.0";
+            script_plan: components["schemas"]["ScriptPlanOut"];
+            selected_direction: components["schemas"]["CreativeDirectionOut"];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "needs_review" | "validated" | "invalid";
+            /** Target Duration Seconds */
+            target_duration_seconds: number;
+            /** Template Versions */
+            template_versions: {
+                [key: string]: string;
+            };
+            validation: components["schemas"]["ManifestValidationOut"];
+            visual_direction: components["schemas"]["VisualDirectionOut"];
+        };
         /** CreatorDetail */
         CreatorDetail: {
             creator: components["schemas"]["CreatorRef"];
@@ -994,6 +1284,90 @@ export interface components {
              */
             unknown_language_count: number;
         };
+        /** EvidenceDimensionCompetitionOut */
+        EvidenceDimensionCompetitionOut: {
+            /** Distinct Creators */
+            distinct_creators: number;
+            /** Group Items */
+            group_items: number;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "low" | "moderate" | "high";
+            /** Reason */
+            reason: string;
+        };
+        /** EvidenceDimensionConfidenceOut */
+        EvidenceDimensionConfidenceOut: {
+            /** Completeness Ratio */
+            completeness_ratio: number;
+            /** Factors */
+            factors: string[];
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "low" | "medium" | "high";
+            /** Strong Ai Evidence */
+            strong_ai_evidence: number;
+            /** Supporting Items */
+            supporting_items: number;
+        };
+        /** EvidenceDimensionFreshnessOut */
+        EvidenceDimensionFreshnessOut: {
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "fresh" | "recent" | "established" | "unknown";
+            /** Reason */
+            reason: string;
+        };
+        /** EvidenceDimensionMomentumOut */
+        EvidenceDimensionMomentumOut: {
+            /** Eligible Items */
+            eligible_items: number;
+            /**
+             * Evidence Label
+             * @enum {string}
+             */
+            evidence_label: "strong_historical_evidence" | "moderate_historical_evidence" | "limited_historical_evidence" | "insufficient_evidence";
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "not_enough_data" | "observed_delta";
+            /** Reason */
+            reason: string;
+            /** Total Items */
+            total_items: number;
+        };
+        /** EvidenceDimensionReproducibilityOut */
+        EvidenceDimensionReproducibilityOut: {
+            /** Difficulty Basis */
+            difficulty_basis: string;
+            /**
+             * Level
+             * @constant
+             */
+            level: "owner_assessment_required";
+            /**
+             * Production Difficulty
+             * @enum {string}
+             */
+            production_difficulty: "lower" | "moderate" | "higher" | "unknown";
+            /** Reason */
+            reason: string;
+        };
+        /** EvidenceDimensionsOut */
+        EvidenceDimensionsOut: {
+            competition: components["schemas"]["EvidenceDimensionCompetitionOut"];
+            evidence_confidence: components["schemas"]["EvidenceDimensionConfidenceOut"];
+            freshness: components["schemas"]["EvidenceDimensionFreshnessOut"];
+            momentum: components["schemas"]["EvidenceDimensionMomentumOut"];
+            reproducibility: components["schemas"]["EvidenceDimensionReproducibilityOut"];
+        };
         /** EvidenceItem */
         EvidenceItem: {
             /**
@@ -1017,6 +1391,74 @@ export interface components {
             /** Url */
             url: string;
             views: components["schemas"]["MetricValue"] | null;
+        };
+        /** EvidenceSnapshotOut */
+        EvidenceSnapshotOut: {
+            /** Assessment Method Version */
+            assessment_method_version: string;
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "AI_MUSIC_VIDEO" | "AI_MUSIC_AUDIO" | "AI_VIDEO_WITH_MUSIC" | "AI_NORMAL_VIDEO" | "NORMAL_NON_AI" | "UNKNOWN";
+            /** Classifier Version */
+            classifier_version: string;
+            /**
+             * Country Basis
+             * @enum {string}
+             */
+            country_basis: "creator" | "discovery";
+            /** Country Note */
+            country_note: string;
+            /** Creator Country */
+            creator_country: string | null;
+            /**
+             * Data Origin
+             * @enum {string}
+             */
+            data_origin: "real_provider_data" | "demo" | "test";
+            dimensions: components["schemas"]["EvidenceDimensionsOut"];
+            /** Discovery Country */
+            discovery_country: string | null;
+            /** Distinct Creator Count */
+            distinct_creator_count: number;
+            /** Evidence Retention Note */
+            evidence_retention_note: string;
+            /** Format Note */
+            format_note: string;
+            /**
+             * Format Type
+             * @enum {string}
+             */
+            format_type: "short_form" | "long_form" | "live" | "unknown";
+            /** Language Code */
+            language_code: string | null;
+            /** Lifecycle Method Version */
+            lifecycle_method_version: string;
+            /**
+             * Lifecycle Stage
+             * @enum {string}
+             */
+            lifecycle_stage: "emerging" | "developing" | "established" | "cooling" | "insufficient_evidence";
+            /** Limitations */
+            limitations: string[];
+            /** Music Rules Version */
+            music_rules_version: string;
+            /**
+             * Observation Source Status
+             * @enum {string}
+             */
+            observation_source_status: "not_requested" | "unavailable" | "partial" | "available";
+            /** Opportunity Key */
+            opportunity_key: string;
+            /** Opportunity Title */
+            opportunity_title: string;
+            /** Recurring Themes */
+            recurring_themes: components["schemas"]["Theme"][];
+            /** Supporting Item Count */
+            supporting_item_count: number;
+            /** Validation Note */
+            validation_note: string;
         };
         /** FilterOut */
         FilterOut: {
@@ -1088,6 +1530,113 @@ export interface components {
              */
             undated_items: number;
         };
+        /** GenFfmpegInstructionOut */
+        GenFfmpegInstructionOut: {
+            /**
+             * Aspect Ratio
+             * @enum {string}
+             */
+            aspect_ratio: "16:9" | "9:16" | "1:1";
+            /** Container */
+            container: string;
+            /** Enabled */
+            enabled: boolean;
+            /** Guidance */
+            guidance: string;
+            /** Loudness Target Lufs */
+            loudness_target_lufs: number;
+            /** Target Duration Seconds */
+            target_duration_seconds: number;
+            /** True Peak Dbtp */
+            true_peak_dbtp: number;
+        };
+        /** GenImageInstructionOut */
+        GenImageInstructionOut: {
+            /**
+             * Aspect Ratio
+             * @enum {string}
+             */
+            aspect_ratio: "16:9" | "9:16" | "1:1";
+            /** Enabled */
+            enabled: boolean;
+            /** Guidance */
+            guidance: string;
+            /** Keyframe Count */
+            keyframe_count: number;
+        };
+        /** GenMotionInstructionOut */
+        GenMotionInstructionOut: {
+            /** Captions Required */
+            captions_required: boolean;
+            /** Enabled */
+            enabled: boolean;
+            /** Guidance */
+            guidance: string;
+            /** Language Code */
+            language_code: string | null;
+        };
+        /** GenMusicInstructionOut */
+        GenMusicInstructionOut: {
+            /** Applicable */
+            applicable: boolean;
+            /** Enabled */
+            enabled: boolean;
+            /** Guidance */
+            guidance: string;
+            /** Style Targets */
+            style_targets: string[];
+            /** Tempo Bpm Max */
+            tempo_bpm_max: number | null;
+            /** Tempo Bpm Min */
+            tempo_bpm_min: number | null;
+            /**
+             * Vocal Target
+             * @enum {string}
+             */
+            vocal_target: "VOCAL" | "INSTRUMENTAL" | "UNKNOWN";
+        };
+        /** GenVideoInstructionOut */
+        GenVideoInstructionOut: {
+            /**
+             * Aspect Ratio
+             * @enum {string}
+             */
+            aspect_ratio: "16:9" | "9:16" | "1:1";
+            /** Enabled */
+            enabled: boolean;
+            /** Guidance */
+            guidance: string;
+            /** Scene Count */
+            scene_count: number;
+            /** Target Duration Seconds */
+            target_duration_seconds: number;
+        };
+        /** GenVoiceInstructionOut */
+        GenVoiceInstructionOut: {
+            /** Enabled */
+            enabled: boolean;
+            /** Guidance */
+            guidance: string;
+            /** Language Code */
+            language_code: string | null;
+            /** Mode */
+            mode: string;
+            /** Required */
+            required: boolean;
+        };
+        /** GenerationInstructionsOut */
+        GenerationInstructionsOut: {
+            ffmpeg_render: components["schemas"]["GenFfmpegInstructionOut"];
+            image_generation: components["schemas"]["GenImageInstructionOut"];
+            motion_graphics: components["schemas"]["GenMotionInstructionOut"];
+            music_audio: components["schemas"]["GenMusicInstructionOut"];
+            /** Phase4 Execution Only */
+            phase4_execution_only: boolean;
+            /** Vendor Neutral */
+            vendor_neutral: boolean;
+            video_generation: components["schemas"]["GenVideoInstructionOut"];
+            voice_tts: components["schemas"]["GenVoiceInstructionOut"];
+        };
         /** HealthOut */
         HealthOut: {
             /** Checks */
@@ -1130,6 +1679,20 @@ export interface components {
              * @enum {string}
              */
             stage: "emerging" | "developing" | "established" | "cooling" | "insufficient_evidence";
+        };
+        /** ManifestValidationOut */
+        ManifestValidationOut: {
+            /** Errors */
+            errors: string[];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "needs_review" | "validated" | "invalid";
+            /** Valid */
+            valid: boolean;
+            /** Warnings */
+            warnings: string[];
         };
         /** MetricOut */
         MetricOut: {
@@ -1467,6 +2030,26 @@ export interface components {
             /** Why Opportunity */
             why_opportunity: string;
         };
+        /** OriginalityReviewOut */
+        OriginalityReviewOut: {
+            /** Automated Similarity Checked */
+            automated_similarity_checked: boolean;
+            /** Checklist */
+            checklist: components["schemas"]["ChecklistItemOut"][];
+            /** Disclaimer */
+            disclaimer: string;
+            /** Human Review Required */
+            human_review_required: boolean;
+            /** Legal Clearance Claimed */
+            legal_clearance_claimed: boolean;
+            /**
+             * Overall Status
+             * @enum {string}
+             */
+            overall_status: "draft" | "needs_review" | "validated" | "invalid";
+            /** Risk Warnings */
+            risk_warnings: string[];
+        };
         /** PageMeta */
         PageMeta: {
             /**
@@ -1539,6 +2122,81 @@ export interface components {
             platform: "youtube" | "instagram" | "tiktok";
             /** Reason */
             reason: string | null;
+        };
+        /** ProductionManifestOut */
+        ProductionManifestOut: {
+            /**
+             * Aspect Ratio
+             * @enum {string}
+             */
+            aspect_ratio: "16:9" | "9:16" | "1:1";
+            /** Asset Requirements */
+            asset_requirements: components["schemas"]["AssetRequirementOut"][];
+            /** Assumptions And Limitations */
+            assumptions_and_limitations: string[];
+            audio_direction: components["schemas"]["AudioDirectionOut"];
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "AI_MUSIC_VIDEO" | "AI_MUSIC_AUDIO" | "AI_VIDEO_WITH_MUSIC" | "AI_NORMAL_VIDEO" | "NORMAL_NON_AI" | "UNKNOWN";
+            /**
+             * Country Basis
+             * @enum {string}
+             */
+            country_basis: "creator" | "discovery";
+            /** Creative Direction Id */
+            creative_direction_id: string;
+            /** Creative Direction Title */
+            creative_direction_title: string;
+            /** Creator Country */
+            creator_country: string | null;
+            /** Discovery Country */
+            discovery_country: string | null;
+            evidence_and_provenance: components["schemas"]["EvidenceSnapshotOut"];
+            /**
+             * Format Type
+             * @enum {string}
+             */
+            format_type: "short_form" | "long_form" | "live" | "unknown";
+            /** Generated At */
+            generated_at: string | null;
+            generation_instructions: components["schemas"]["GenerationInstructionsOut"];
+            /**
+             * Generation Method
+             * @constant
+             */
+            generation_method: "deterministic_template";
+            /** Language Code */
+            language_code: string | null;
+            /** Opportunity Key */
+            opportunity_key: string;
+            /** Opportunity Theme */
+            opportunity_theme: string;
+            originality_and_rights: components["schemas"]["OriginalityReviewOut"];
+            /** Package Id */
+            package_id: string;
+            /** Package Version */
+            package_version: string;
+            /**
+             * Schema Version
+             * @constant
+             */
+            schema_version: "production-manifest/1.0.0";
+            script: components["schemas"]["ScriptPlanOut"];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "needs_review" | "validated" | "invalid";
+            /** Target Duration Seconds */
+            target_duration_seconds: number;
+            /** Template Versions */
+            template_versions: {
+                [key: string]: string;
+            };
+            visual_direction: components["schemas"]["VisualDirectionOut"];
+            voice_requirements: components["schemas"]["VoiceRequirementsOut"];
         };
         /** RadarFacetsOut */
         RadarFacetsOut: {
@@ -1618,6 +2276,107 @@ export interface components {
             reason: string;
             /** Tool Requirements */
             tool_requirements: string[];
+        };
+        /** SceneMusicCueOut */
+        SceneMusicCueOut: {
+            /** Cue Type */
+            cue_type: string;
+            /** End Second */
+            end_second: number;
+            /** Energy Level */
+            energy_level: string;
+            /** Music Cue */
+            music_cue: string;
+            /** Scene Number */
+            scene_number: number;
+            /** Sfx Cue */
+            sfx_cue: string;
+            /** Start Second */
+            start_second: number;
+        };
+        /** ScriptBeatOut */
+        ScriptBeatOut: {
+            /** Beat Number */
+            beat_number: number;
+            /** Duration Seconds */
+            duration_seconds: number;
+            /** End Second */
+            end_second: number;
+            /** Name */
+            name: string;
+            /** Purpose */
+            purpose: string;
+            /** Scene Number */
+            scene_number: number;
+            /** Start Second */
+            start_second: number;
+        };
+        /** ScriptPlanOut */
+        ScriptPlanOut: {
+            /** Beats */
+            beats: components["schemas"]["ScriptBeatOut"][];
+            /** Creator Country */
+            creator_country: string | null;
+            /** Cta */
+            cta: string | null;
+            /** Discovery Country */
+            discovery_country: string | null;
+            /** Ending */
+            ending: string;
+            /**
+             * Format Type
+             * @enum {string}
+             */
+            format_type: "short_form" | "long_form" | "live" | "unknown";
+            /** Hook Concept */
+            hook_concept: string;
+            /** Hook Window Seconds */
+            hook_window_seconds: number;
+            /** Language Code */
+            language_code: string | null;
+            /** Language Note */
+            language_note: string;
+            /** Narrative Structure */
+            narrative_structure: string;
+            /** Native Quality Verified */
+            native_quality_verified: boolean;
+            /** Originality Note */
+            originality_note: string;
+            /** Scenes */
+            scenes: components["schemas"]["ScriptSceneOut"][];
+            /** Synopsis */
+            synopsis: string;
+            /** Target Duration Seconds */
+            target_duration_seconds: number;
+            /** Template Version */
+            template_version: string;
+        };
+        /** ScriptSceneOut */
+        ScriptSceneOut: {
+            /** Audio Music Cue */
+            audio_music_cue: string;
+            /** Dialogue */
+            dialogue: string | null;
+            /** Duration Seconds */
+            duration_seconds: number;
+            /** End Second */
+            end_second: number;
+            /** Label */
+            label: string;
+            /** Notes */
+            notes: string;
+            /** Purpose */
+            purpose: string;
+            /** Scene Number */
+            scene_number: number;
+            /** Start Second */
+            start_second: number;
+            /** Transition */
+            transition: string;
+            /** Visual Action */
+            visual_action: string;
+            /** Voiceover */
+            voiceover: string;
         };
         /** SortOut */
         SortOut: {
@@ -1727,6 +2486,82 @@ export interface components {
             /** @description null when the creator hides likes or none was reported */
             likes: components["schemas"]["MetricValue"] | null;
             views: components["schemas"]["MetricValue"] | null;
+        };
+        /** VisualDirectionOut */
+        VisualDirectionOut: {
+            /**
+             * Aspect Ratio
+             * @enum {string}
+             */
+            aspect_ratio: "16:9" | "9:16" | "1:1";
+            /** Asset Requirements */
+            asset_requirements: components["schemas"]["AssetRequirementOut"][];
+            /** Character Consistency Note */
+            character_consistency_note: string;
+            /** Color Script */
+            color_script: string;
+            /** Disclosure Reminder */
+            disclosure_reminder: string;
+            /** Rights Note */
+            rights_note: string;
+            /** Scenes */
+            scenes: components["schemas"]["VisualSceneDirectionOut"][];
+            /** Style Summary */
+            style_summary: string;
+            /** Template Version */
+            template_version: string;
+            /** Typography And Captions */
+            typography_and_captions: string;
+            /** Visual Identity Note */
+            visual_identity_note: string;
+        };
+        /** VisualSceneDirectionOut */
+        VisualSceneDirectionOut: {
+            /** Animation Or Motion */
+            animation_or_motion: string;
+            /** Audio Sync Cue */
+            audio_sync_cue: string;
+            /** Camera Movement */
+            camera_movement: string;
+            /** Color Palette */
+            color_palette: string;
+            /** Composition And Framing */
+            composition_and_framing: string;
+            /** Duration Seconds */
+            duration_seconds: number;
+            /** Lighting And Atmosphere */
+            lighting_and_atmosphere: string;
+            /** Purpose */
+            purpose: string;
+            /** Required Asset Types */
+            required_asset_types: string[];
+            /** Scene Number */
+            scene_number: number;
+            /** Shot Type */
+            shot_type: string;
+            /** Subject And Action */
+            subject_and_action: string;
+            /** Text Or Captions */
+            text_or_captions: string;
+            /** Transition To Next */
+            transition_to_next: string;
+            /** Visual Description */
+            visual_description: string;
+        };
+        /** VoiceRequirementsOut */
+        VoiceRequirementsOut: {
+            /** Authorized Consent Required */
+            authorized_consent_required: boolean;
+            /** Language Code */
+            language_code: string | null;
+            /** Mode */
+            mode: string;
+            /** Native Review Required */
+            native_review_required: boolean;
+            /** Notes */
+            notes: string[];
+            /** Required */
+            required: boolean;
         };
     };
     responses: never;
@@ -2115,6 +2950,104 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    ai_opportunity_creative_package_api_v1_ai_opportunities__opportunity_key__creative_package_get: {
+        parameters: {
+            query?: {
+                basis?: ("creator" | "discovery") | null;
+                period?: string;
+                /** @description AI statuses; default CONFIRMED_AI and LIKELY_AI */
+                status?: ("CONFIRMED_AI" | "LIKELY_AI" | "POSSIBLY_AI" | "NOT_AI" | "UNKNOWN")[] | null;
+                min_items?: number;
+                include_observations?: boolean;
+                strategy_id?: string | null;
+                aspect_ratio?: ("16:9" | "9:16" | "1:1") | null;
+                target_duration_seconds?: number | null;
+                platform?: "youtube" | "instagram" | "tiktok";
+            };
+            header?: never;
+            path: {
+                opportunity_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AICreativePackageResponse"];
+                };
+            };
+            /** @description Unknown opportunity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Invalid or unsupported request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The provider answered with something unusable */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The provider is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The provider timed out */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    ai_production_manifest_schema_api_v1_ai_schemas_production_manifest_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
         };
