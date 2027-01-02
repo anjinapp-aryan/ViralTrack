@@ -65,16 +65,17 @@ export const FORBIDDEN_KEYS: ReadonlySet<string> = new Set([
 const DRAFT_STORAGE_PREFIX = 'viraltrack:creative-studio-draft:'
 const DURATION_TOLERANCE = 0.05
 
-const SCRIPT_INJECTION_PATTERNS: readonly { pattern: RegExp; label: string }[] = [
-  { pattern: /<\s*script\b/i, label: 'embedded <script> tag' },
-  { pattern: /\bjavascript\s*:/i, label: 'javascript: URI' },
-  { pattern: /\bvbscript\s*:/i, label: 'vbscript: URI' },
-  { pattern: /\bdata\s*:\s*text\/html/i, label: 'data:text/html URI' },
-  {
-    pattern: /\bon(?:error|load|click|mouseover)\s*=/i,
-    label: 'inline HTML event handler',
-  },
-]
+const SCRIPT_INJECTION_PATTERNS: readonly { pattern: RegExp; label: string }[] =
+  [
+    { pattern: /<\s*script\b/i, label: 'embedded <script> tag' },
+    { pattern: /\bjavascript\s*:/i, label: 'javascript: URI' },
+    { pattern: /\bvbscript\s*:/i, label: 'vbscript: URI' },
+    { pattern: /\bdata\s*:\s*text\/html/i, label: 'data:text/html URI' },
+    {
+      pattern: /\bon(?:error|load|click|mouseover)\s*=/i,
+      label: 'inline HTML event handler',
+    },
+  ]
 
 const PATH_TRAVERSAL_PATTERN = /\.\.(?:\/|\\)/
 const SCHEME_PATTERN = /(?:^|[\s"'`(])([a-zA-Z][a-zA-Z0-9+.-]*):\/\//g
@@ -576,7 +577,11 @@ function roundSec(value: number): number {
  * Does not mutate the input array.
  */
 export function recomputeSceneTimings<
-  T extends { duration_seconds: number; start_second: number; end_second: number },
+  T extends {
+    duration_seconds: number
+    start_second: number
+    end_second: number
+  },
 >(scenes: readonly T[]): T[] {
   let cursor = 0
   return scenes.map((scene) => {
@@ -595,7 +600,9 @@ export function recomputeSceneTimings<
   })
 }
 
-export function validateManifestClient(data: unknown): ClientManifestValidation {
+export function validateManifestClient(
+  data: unknown
+): ClientManifestValidation {
   const errors: string[] = []
   const warnings: string[] = []
 
@@ -662,9 +669,7 @@ export function validateManifestClient(data: unknown): ClientManifestValidation 
   const manifest = parsed.data as ProductionManifest
 
   if (manifest.generation_method !== 'deterministic_template') {
-    errors.push(
-      `generation_method must equal "deterministic_template".`
-    )
+    errors.push(`generation_method must equal "deterministic_template".`)
   }
 
   // Country basis mutual exclusivity
@@ -721,7 +726,9 @@ export function validateManifestClient(data: unknown): ClientManifestValidation 
     )
   }
 
-  if (manifest.audio_direction.scene_music_cues.length !== scriptScenes.length) {
+  if (
+    manifest.audio_direction.scene_music_cues.length !== scriptScenes.length
+  ) {
     errors.push(
       `audio_direction.scene_music_cues count (${manifest.audio_direction.scene_music_cues.length}) must match script.scenes count (${scriptScenes.length}).`
     )
@@ -780,9 +787,7 @@ export function validateManifestClient(data: unknown): ClientManifestValidation 
   // Originality & rights guardrails
   const rights = manifest.originality_and_rights
   if (rights.legal_clearance_claimed !== false) {
-    errors.push(
-      'originality_and_rights.legal_clearance_claimed must be false.'
-    )
+    errors.push('originality_and_rights.legal_clearance_claimed must be false.')
   }
   if (rights.human_review_required !== true) {
     errors.push('originality_and_rights.human_review_required must be true.')
@@ -938,7 +943,10 @@ export function formatTagNote(
 }
 
 function mdCell(value: string): string {
-  return value.replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ')
+  return value
+    .replace(/\\/g, '\\\\')
+    .replace(/\|/g, '\\|')
+    .replace(/\r?\n/g, ' ')
 }
 
 /**

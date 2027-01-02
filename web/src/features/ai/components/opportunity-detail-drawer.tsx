@@ -433,9 +433,7 @@ export function OpportunityDetailDrawer({
                     <Button asChild size='sm'>
                       <Link
                         to='/ai/briefs'
-                        search={
-                          { opp: o.key, basis: o.country_basis } as never
-                        }
+                        search={{ opp: o.key, basis: o.country_basis } as never}
                       >
                         <Sparkles aria-hidden />
                         Open in Creative Studio

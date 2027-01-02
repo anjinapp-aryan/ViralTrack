@@ -564,7 +564,9 @@ describe('manifest-schema validation & security', () => {
     mismatch.script.scenes[1].end_second = 35
     const res = validateManifestClient(mismatch)
     expect(res.valid).toBe(false)
-    expect(res.errors.join(' ')).toMatch(/does not match target_duration_seconds/)
+    expect(res.errors.join(' ')).toMatch(
+      /does not match target_duration_seconds/
+    )
 
     const gap = makeManifest()
     gap.script.scenes[1].start_second = 12
@@ -694,8 +696,7 @@ describe('manifest-schema validation & security', () => {
     )
 
     const badHumanReview = makeManifest()
-    badHumanReview.originality_and_rights.checklist[0].requires_human_review =
-      false
+    badHumanReview.originality_and_rights.checklist[0].requires_human_review = false
     expect(validateManifestClient(badHumanReview).errors.join(' ')).toMatch(
       /requires_human_review must be true/
     )
@@ -767,7 +768,9 @@ describe('CreativeStudioWorkspace integration', () => {
 
     // Header badges & local persistence notice
     await expect
-      .element(screen.getByRole('heading', { level: 2, name: 'Lantern Song Story' }))
+      .element(
+        screen.getByRole('heading', { level: 2, name: 'Lantern Song Story' })
+      )
       .toBeInTheDocument()
     await expect.element(screen.getByText('TEST data')).toBeInTheDocument()
     await expect
@@ -805,7 +808,9 @@ describe('CreativeStudioWorkspace integration', () => {
     )
     const voBox = screen.getByLabelText('Voiceover').first()
     await userEvent.fill(voBox, 'Updated original rain opening line.')
-    const durInput = screen.getByLabelText('Duration (s)', { exact: true }).first()
+    const durInput = screen
+      .getByLabelText('Duration (s)', { exact: true })
+      .first()
     await userEvent.fill(durInput, '15')
     await expect
       .element(screen.getByText('Scene duration mismatch'))
@@ -826,9 +831,7 @@ describe('CreativeStudioWorkspace integration', () => {
       .element(screen.getByText('Arrangement sections'))
       .toBeInTheDocument()
 
-    await userEvent.click(
-      screen.getByRole('tab', { name: /Visual Direction/ })
-    )
+    await userEvent.click(screen.getByRole('tab', { name: /Visual Direction/ }))
     await expect
       .element(screen.getByText('Aggregated asset requirements (1)'))
       .toBeInTheDocument()
@@ -860,9 +863,7 @@ describe('CreativeStudioWorkspace integration', () => {
       screen.getByRole('tab', { name: /Manifest & Export/ })
     )
     await expect
-      .element(
-        screen.getByText(/Updated original rain opening line\./)
-      )
+      .element(screen.getByText(/Updated original rain opening line\./))
       .toBeInTheDocument()
 
     const badFile = new File(
@@ -1002,7 +1003,9 @@ describe('CreativeStudioWorkspace integration', () => {
 
     await expect
       .element(
-        screen.getByText(/Short-form target duration must be between 15 and 180 seconds\./)
+        screen.getByText(
+          /Short-form target duration must be between 15 and 180 seconds\./
+        )
       )
       .toBeInTheDocument()
     await expect.element(voBox).toHaveValue('Keep this local edit intact.')

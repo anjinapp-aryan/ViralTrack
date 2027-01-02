@@ -577,12 +577,14 @@ function CreativeStudioEditor({
   }
 
   const ev = manifest.evidence_and_provenance
-  const sceneDurationSum = Math.round(
-    manifest.script.scenes.reduce(
-      (acc, s) => acc + (Number.isFinite(s.duration_seconds) ? s.duration_seconds : 0),
-      0
-    ) * 100
-  ) / 100
+  const sceneDurationSum =
+    Math.round(
+      manifest.script.scenes.reduce(
+        (acc, s) =>
+          acc + (Number.isFinite(s.duration_seconds) ? s.duration_seconds : 0),
+        0
+      ) * 100
+    ) / 100
   const durationMismatch =
     Math.abs(sceneDurationSum - manifest.target_duration_seconds) > 0.05
   const statusInfo = STATUS_BADGE[validation.status]
@@ -616,9 +618,7 @@ function CreativeStudioEditor({
                 <Sparkles aria-hidden />
                 Deterministic template
               </Badge>
-              {hasLocalEdits && (
-                <Badge variant='outline'>Edited locally</Badge>
-              )}
+              {hasLocalEdits && <Badge variant='outline'>Edited locally</Badge>}
               {isFetching && (
                 <span className='inline-flex items-center gap-1 text-xs text-muted-foreground'>
                   <RefreshCw aria-hidden className='size-3 animate-spin' />
@@ -626,7 +626,7 @@ function CreativeStudioEditor({
                 </span>
               )}
             </div>
-            <h2 className='text-lg font-semibold leading-snug'>
+            <h2 className='text-lg leading-snug font-semibold'>
               {manifest.creative_direction_title}
             </h2>
             <p className='text-xs text-muted-foreground'>
@@ -644,11 +644,7 @@ function CreativeStudioEditor({
           </div>
 
           <div className='flex flex-wrap items-center gap-2'>
-            <Button
-              variant='outline'
-              size='sm'
-              onClick={handleResetToTemplate}
-            >
+            <Button variant='outline' size='sm' onClick={handleResetToTemplate}>
               <RotateCcw aria-hidden />
               Reset to template
             </Button>
@@ -660,11 +656,7 @@ function CreativeStudioEditor({
               <Upload aria-hidden />
               Import JSON
             </Button>
-            <Button
-              variant='outline'
-              size='sm'
-              onClick={handleExportMarkdown}
-            >
+            <Button variant='outline' size='sm' onClick={handleExportMarkdown}>
               <FileText aria-hidden />
               Export Markdown
             </Button>
@@ -985,7 +977,8 @@ function CreativeStudioEditor({
                     {manifest.aspect_ratio}
                   </div>
                   <p className='mt-1 text-xs text-muted-foreground'>
-                    Audio target: {label(VOCAL_LABEL, manifest.audio_direction.vocal_target)}{' '}
+                    Audio target:{' '}
+                    {label(VOCAL_LABEL, manifest.audio_direction.vocal_target)}{' '}
                     · {manifest.audio_direction.mood}
                   </p>
                 </div>
@@ -1135,7 +1128,9 @@ function CreativeStudioEditor({
                             }
                             className='w-full'
                           >
-                            {isSelected ? 'Active direction' : 'Use this direction'}
+                            {isSelected
+                              ? 'Active direction'
+                              : 'Use this direction'}
                           </Button>
                         </div>
                       </div>
@@ -1325,7 +1320,8 @@ function CreativeStudioEditor({
                       : 'text-muted-foreground'
                   )}
                 >
-                  Total: {sceneDurationSum}s / {manifest.target_duration_seconds}s
+                  Total: {sceneDurationSum}s /{' '}
+                  {manifest.target_duration_seconds}s
                 </span>
               </div>
 
@@ -1491,7 +1487,8 @@ function CreativeStudioEditor({
                 </Badge>
               </div>
               <CardDescription>
-                Original composition guidance. {manifest.audio_direction.rights_note}
+                Original composition guidance.{' '}
+                {manifest.audio_direction.rights_note}
               </CardDescription>
             </CardHeader>
             <CardContent className='flex flex-col gap-5'>
@@ -1508,9 +1505,7 @@ function CreativeStudioEditor({
                         audio_direction: {
                           ...prev.audio_direction,
                           vocal_target: e.target.value as
-                            | 'VOCAL'
-                            | 'INSTRUMENTAL'
-                            | 'UNKNOWN',
+                            'VOCAL' | 'INSTRUMENTAL' | 'UNKNOWN',
                         },
                       }))
                     }
@@ -1624,7 +1619,9 @@ function CreativeStudioEditor({
                       <TableBody>
                         {manifest.audio_direction.arrangement_sections.map(
                           (sec) => (
-                            <TableRow key={`${sec.section}-${sec.start_second}`}>
+                            <TableRow
+                              key={`${sec.section}-${sec.start_second}`}
+                            >
                               <TableCell className='font-medium'>
                                 {sec.section}
                               </TableCell>
@@ -1758,7 +1755,7 @@ function CreativeStudioEditor({
                 </Alert>
               )}
 
-              <div className='grid gap-3 md:grid-cols-3 text-xs'>
+              <div className='grid gap-3 text-xs md:grid-cols-3'>
                 <div className='rounded-lg border p-3'>
                   <div className='font-semibold'>Color script</div>
                   <p className='mt-1 text-muted-foreground'>
@@ -1799,30 +1796,32 @@ function CreativeStudioEditor({
                       {manifest.visual_direction.scenes.map((vs) => (
                         <TableRow key={vs.scene_number}>
                           <TableCell className='align-top tabular-nums'>
-                            <div className='font-medium'>#{vs.scene_number}</div>
+                            <div className='font-medium'>
+                              #{vs.scene_number}
+                            </div>
                             <div className='text-xs text-muted-foreground'>
                               {vs.duration_seconds}s
                             </div>
                           </TableCell>
-                          <TableCell className='align-top whitespace-normal text-xs'>
+                          <TableCell className='align-top text-xs whitespace-normal'>
                             <div className='font-medium'>{vs.shot_type}</div>
                             <div className='text-muted-foreground'>
                               {vs.camera_movement}
                             </div>
                           </TableCell>
-                          <TableCell className='align-top whitespace-normal text-xs'>
+                          <TableCell className='align-top text-xs whitespace-normal'>
                             <div>{vs.composition_and_framing}</div>
                             <div className='text-muted-foreground'>
                               {vs.lighting_and_atmosphere}
                             </div>
                           </TableCell>
-                          <TableCell className='align-top whitespace-normal text-xs'>
+                          <TableCell className='align-top text-xs whitespace-normal'>
                             <div>{vs.animation_or_motion}</div>
                             <div className='text-muted-foreground'>
                               → {vs.transition_to_next}
                             </div>
                           </TableCell>
-                          <TableCell className='align-top whitespace-normal text-xs'>
+                          <TableCell className='align-top text-xs whitespace-normal'>
                             <div>{vs.required_asset_types.join(', ')}</div>
                             {vs.text_or_captions && (
                               <div className='text-muted-foreground'>
@@ -1830,7 +1829,7 @@ function CreativeStudioEditor({
                               </div>
                             )}
                           </TableCell>
-                          <TableCell className='align-top whitespace-normal text-xs'>
+                          <TableCell className='align-top text-xs whitespace-normal'>
                             {vs.audio_sync_cue}
                           </TableCell>
                         </TableRow>
@@ -1872,7 +1871,7 @@ function CreativeStudioEditor({
                           <TableCell className='tabular-nums'>
                             {asset.scene_numbers.join(', ')}
                           </TableCell>
-                          <TableCell className='whitespace-normal text-xs'>
+                          <TableCell className='text-xs whitespace-normal'>
                             {asset.specification}
                           </TableCell>
                           <TableCell>
@@ -2005,11 +2004,7 @@ function CreativeStudioEditor({
                     <Upload aria-hidden />
                     Import JSON
                   </Button>
-                  <Button
-                    variant='outline'
-                    size='sm'
-                    onClick={handleCopyJson}
-                  >
+                  <Button variant='outline' size='sm' onClick={handleCopyJson}>
                     {copyState === 'copied' ? (
                       <Check aria-hidden />
                     ) : (
