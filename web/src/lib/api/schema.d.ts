@@ -55,6 +55,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ai/opportunities/facets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Summary counts and available filter values for Opportunity Radar. */
+        get: operations["ai_opportunity_facets_api_v1_ai_opportunities_facets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/opportunities/{opportunity_key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Full detail for one opportunity group, with optional per-item observation previews. */
+        get: operations["ai_opportunity_detail_api_v1_ai_opportunities__opportunity_key__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ai/summary": {
         parameters: {
             query?: never;
@@ -304,9 +338,95 @@ export interface components {
             basis: "creator" | "discovery";
             /** Data */
             data: components["schemas"]["Opportunity"][];
+            facets?: components["schemas"]["RadarFacetsOut"] | null;
+            /**
+             * Has More
+             * @default false
+             */
+            has_more: boolean;
             meta: components["schemas"]["CorpusMeta"];
             /** Min Items */
             min_items: number;
+            /**
+             * Page
+             * @default 1
+             */
+            page: number;
+            /**
+             * Page Size
+             * @default 20
+             */
+            page_size: number;
+            /**
+             * Returned
+             * @default 0
+             */
+            returned: number;
+            /**
+             * Sort
+             * @default evidence_and_recency
+             * @enum {string}
+             */
+            sort: "evidence_and_recency" | "newest" | "confidence_then_items" | "freshness_then_items" | "momentum_coverage";
+            summary?: components["schemas"]["RadarSummaryOut"] | null;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+        };
+        /** AIOpportunityDetail */
+        AIOpportunityDetail: {
+            /**
+             * Basis
+             * @enum {string}
+             */
+            basis: "creator" | "discovery";
+            data: components["schemas"]["Opportunity"];
+            meta: components["schemas"]["CorpusMeta"];
+            /** Min Items */
+            min_items: number;
+            /** Observation Notes */
+            observation_notes?: string[];
+            /** Observation Previews */
+            observation_previews?: components["schemas"]["AIOpportunityObservationPreview"][];
+        };
+        /** AIOpportunityFacetsResponse */
+        AIOpportunityFacetsResponse: {
+            /**
+             * Basis
+             * @enum {string}
+             */
+            basis: "creator" | "discovery";
+            facets: components["schemas"]["RadarFacetsOut"];
+            meta: components["schemas"]["CorpusMeta"];
+            /** Min Items */
+            min_items: number;
+            summary: components["schemas"]["RadarSummaryOut"];
+        };
+        /** AIOpportunityObservationPreview */
+        AIOpportunityObservationPreview: {
+            /** Age Bucket */
+            age_bucket: string;
+            /** Content Id */
+            content_id: string;
+            /**
+             * Momentum Status
+             * @enum {string}
+             */
+            momentum_status: "not_enough_data" | "observed_delta";
+            /** Negative Delta Detected */
+            negative_delta_detected: boolean;
+            /** Observation Count */
+            observation_count: number;
+            /** Reason */
+            reason: string;
+            /** Span Hours */
+            span_hours: number | null;
+            /** Views Delta */
+            views_delta: number | null;
+            /** Views Per Day */
+            views_per_day: number | null;
         };
         /** AIPage */
         AIPage: {
@@ -491,6 +611,16 @@ export interface components {
         };
         /** CompetitionOut */
         CompetitionOut: {
+            /**
+             * Corpus Limit Reached
+             * @default false
+             */
+            corpus_limit_reached: boolean;
+            /**
+             * Creator Concentration
+             * @default 0
+             */
+            creator_concentration: number;
             /** Distinct Creators */
             distinct_creators: number;
             /** Group Items */
@@ -500,6 +630,11 @@ export interface components {
              * @enum {string}
              */
             level: "low" | "moderate" | "high";
+            /**
+             * Max Creator Share
+             * @default 0
+             */
+            max_creator_share: number;
             /** Reason */
             reason: string;
             /**
@@ -774,6 +909,17 @@ export interface components {
              */
             videos_in_result: number;
         };
+        /** DateRangeOut */
+        DateRangeOut: {
+            /** Dated Items */
+            dated_items: number;
+            /** Earliest Published At */
+            earliest_published_at: string | null;
+            /** Newest Published At */
+            newest_published_at: string | null;
+            /** Undated Items */
+            undated_items: number;
+        };
         /** ErrorBody */
         ErrorBody: {
             /** Code */
@@ -799,6 +945,16 @@ export interface components {
         };
         /** EvidenceConfidenceOut */
         EvidenceConfidenceOut: {
+            /**
+             * Classifier Version
+             * @default
+             */
+            classifier_version: string;
+            /**
+             * Completeness Ratio
+             * @default 0
+             */
+            completeness_ratio: number;
             /** Distinct Creators */
             distinct_creators: number;
             /** Factors */
@@ -808,10 +964,35 @@ export interface components {
              * @enum {string}
              */
             level: "low" | "medium" | "high";
+            /**
+             * Missing Signals Count
+             * @default 0
+             */
+            missing_signals_count: number;
             /** Strong Ai Evidence */
             strong_ai_evidence: number;
+            /**
+             * Strong Evidence Ratio
+             * @default 0
+             */
+            strong_evidence_ratio: number;
             /** Supporting Items */
             supporting_items: number;
+            /**
+             * Undated Count
+             * @default 0
+             */
+            undated_count: number;
+            /**
+             * Unknown Country Count
+             * @default 0
+             */
+            unknown_country_count: number;
+            /**
+             * Unknown Language Count
+             * @default 0
+             */
+            unknown_language_count: number;
         };
         /** EvidenceItem */
         EvidenceItem: {
@@ -876,6 +1057,11 @@ export interface components {
         };
         /** FreshnessOut */
         FreshnessOut: {
+            /**
+             * Dated Items
+             * @default 0
+             */
+            dated_items: number;
             /** Earliest Published At */
             earliest_published_at: string | null;
             /**
@@ -883,10 +1069,24 @@ export interface components {
              * @enum {string}
              */
             level: "fresh" | "recent" | "established" | "unknown";
+            /** Median Age Days */
+            median_age_days?: number | null;
             /** Newest Published At */
             newest_published_at: string | null;
             /** Reason */
             reason: string;
+            /** Recent Share */
+            recent_share?: number | null;
+            /**
+             * Total Items
+             * @default 0
+             */
+            total_items: number;
+            /**
+             * Undated Items
+             * @default 0
+             */
+            undated_items: number;
         };
         /** HealthOut */
         HealthOut: {
@@ -914,6 +1114,22 @@ export interface components {
         /** Item[ObservationSeriesOut] */
         Item_ObservationSeriesOut_: {
             data: components["schemas"]["ObservationSeriesOut"];
+        };
+        /** LifecycleOut */
+        LifecycleOut: {
+            /** Limitations */
+            limitations: string[];
+            /** Method Version */
+            method_version: string;
+            /** Reason */
+            reason: string;
+            /** Signals Used */
+            signals_used: string[];
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "emerging" | "developing" | "established" | "cooling" | "insufficient_evidence";
         };
         /** MetricOut */
         MetricOut: {
@@ -973,13 +1189,56 @@ export interface components {
         };
         /** MomentumOut */
         MomentumOut: {
+            /** Age Buckets */
+            age_buckets?: {
+                [key: string]: number;
+            };
+            /** Caveats */
+            caveats?: string[];
+            /**
+             * Coverage Ratio
+             * @default 0
+             */
+            coverage_ratio: number;
+            /**
+             * Eligible Items
+             * @default 0
+             */
+            eligible_items: number;
+            /**
+             * Evidence Label
+             * @default insufficient_evidence
+             * @enum {string}
+             */
+            evidence_label: "strong_historical_evidence" | "moderate_historical_evidence" | "limited_historical_evidence" | "insufficient_evidence";
             /**
              * Level
-             * @constant
+             * @enum {string}
              */
-            level: "not_enough_data";
+            level: "not_enough_data" | "observed_delta";
+            /** Median Span Hours */
+            median_span_hours?: number | null;
+            /** Median Views Delta */
+            median_views_delta?: number | null;
+            /** Median Views Per Day */
+            median_views_per_day?: number | null;
+            /**
+             * Method Version
+             * @default momentum-rules/0.1.0
+             */
+            method_version: string;
+            /**
+             * Negative Delta Count
+             * @default 0
+             */
+            negative_delta_count: number;
             /** Reason */
             reason: string;
+            /**
+             * Total Items
+             * @default 0
+             */
+            total_items: number;
         };
         /**
          * MusicOut
@@ -1006,6 +1265,44 @@ export interface components {
             vocal: "VOCAL" | "INSTRUMENTAL" | "UNKNOWN";
             /** Vocal Reason */
             vocal_reason: string;
+        };
+        /** MusicProfileSummaryOut */
+        MusicProfileSummaryOut: {
+            /** Profiled Items */
+            profiled_items: number;
+            /** Style Counts */
+            style_counts: {
+                [key: string]: number;
+            };
+            /** Vocal Counts */
+            vocal_counts: {
+                [key: string]: number;
+            };
+        };
+        /** ObservationCoverageOut */
+        ObservationCoverageOut: {
+            /** Eligible Items */
+            eligible_items: number;
+            /** Failed Items */
+            failed_items: number;
+            /**
+             * Historical Evidence Label
+             * @enum {string}
+             */
+            historical_evidence_label: "strong_historical_evidence" | "moderate_historical_evidence" | "limited_historical_evidence" | "insufficient_evidence";
+            /** Missing Items */
+            missing_items: number;
+            /** Requested Items */
+            requested_items: number;
+            /** Series Available */
+            series_available: number;
+            /**
+             * Source Status
+             * @enum {string}
+             */
+            source_status: "not_requested" | "unavailable" | "partial" | "available";
+            /** Truncated Items */
+            truncated_items: number;
         };
         /** ObservationPointOut */
         ObservationPointOut: {
@@ -1119,8 +1416,10 @@ export interface components {
              * @enum {string}
              */
             country_basis: "creator" | "discovery";
+            date_range?: components["schemas"]["DateRangeOut"] | null;
             /** Evidence */
             evidence: components["schemas"]["EvidenceItem"][];
+            explanation?: components["schemas"]["OpportunityExplanationOut"] | null;
             /**
              * Format Type
              * @enum {string}
@@ -1128,19 +1427,45 @@ export interface components {
             format_type: "short_form" | "long_form" | "live" | "unknown";
             /**
              * Item Count
-             * @description collected items that support it; the only ordering input
+             * @description collected items that support it; the default ordering input
              */
             item_count: number;
             /** Key */
             key: string;
             /** Language Code */
             language_code: string | null;
+            lifecycle?: components["schemas"]["LifecycleOut"] | null;
+            music_profile_summary?: components["schemas"]["MusicProfileSummaryOut"] | null;
             /** Newest Published At */
             newest_published_at: string | null;
+            observation_coverage?: components["schemas"]["ObservationCoverageOut"] | null;
+            /**
+             * Ranking Reason
+             * @default
+             */
+            ranking_reason: string;
             /** Summary */
             summary: string;
+            /** Theme Details */
+            theme_details?: components["schemas"]["ThemeDetailOut"][];
             /** Themes */
             themes: components["schemas"]["Theme"][];
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+        };
+        /** OpportunityExplanationOut */
+        OpportunityExplanationOut: {
+            /** Original Creative Directions */
+            original_creative_directions: string[];
+            /** Supporting Evidence Summary */
+            supporting_evidence_summary: string;
+            /** Unknowns And Limitations */
+            unknowns_and_limitations: string[];
+            /** Why Opportunity */
+            why_opportunity: string;
         };
         /** PageMeta */
         PageMeta: {
@@ -1215,6 +1540,64 @@ export interface components {
             /** Reason */
             reason: string | null;
         };
+        /** RadarFacetsOut */
+        RadarFacetsOut: {
+            /** Categories */
+            categories: string[];
+            /** Competition Levels */
+            competition_levels: string[];
+            /** Confidence Levels */
+            confidence_levels: string[];
+            /** Countries */
+            countries: string[];
+            /** Evidence Labels */
+            evidence_labels: string[];
+            /** Formats */
+            formats: string[];
+            /** Freshness Levels */
+            freshness_levels: string[];
+            /** Languages */
+            languages: string[];
+            /** Lifecycles */
+            lifecycles: string[];
+            /** Momentum Levels */
+            momentum_levels: string[];
+            /** Production Difficulties */
+            production_difficulties: string[];
+            /** Themes */
+            themes: string[];
+        };
+        /** RadarSummaryOut */
+        RadarSummaryOut: {
+            /** By Category */
+            by_category: components["schemas"]["Count"][];
+            /** By Competition */
+            by_competition: components["schemas"]["Count"][];
+            /** By Country */
+            by_country: components["schemas"]["Count"][];
+            /** By Evidence Confidence */
+            by_evidence_confidence: components["schemas"]["Count"][];
+            /** By Format */
+            by_format: components["schemas"]["Count"][];
+            /** By Freshness */
+            by_freshness: components["schemas"]["Count"][];
+            /** By Historical Evidence */
+            by_historical_evidence: components["schemas"]["Count"][];
+            /** By Language */
+            by_language: components["schemas"]["Count"][];
+            /** By Lifecycle */
+            by_lifecycle: components["schemas"]["Count"][];
+            /** Distinct Creators */
+            distinct_creators: number;
+            /** Distinct Evidence Items */
+            distinct_evidence_items: number;
+            /** Top Themes */
+            top_themes: components["schemas"]["Count"][];
+            /** Total Opportunities */
+            total_opportunities: number;
+            /** Total Supporting Items */
+            total_supporting_items: number;
+        };
         /** ReproducibilityOut */
         ReproducibilityOut: {
             /** Difficulty Basis */
@@ -1224,6 +1607,8 @@ export interface components {
              * @constant
              */
             level: "owner_assessment_required";
+            /** Originality Requirements */
+            originality_requirements?: string[];
             /**
              * Production Difficulty
              * @enum {string}
@@ -1258,6 +1643,27 @@ export interface components {
              * @description supporting items that use the term
              */
             items: number;
+            /** Term */
+            term: string;
+        };
+        /** ThemeDetailOut */
+        ThemeDetailOut: {
+            /** Items */
+            items: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "word" | "phrase" | "tag";
+            /** Share */
+            share: number;
+            /** Sources */
+            sources: string[];
+            /**
+             * Strength
+             * @enum {string}
+             */
+            strength: "strong" | "moderate" | "weak";
             /** Term */
             term: string;
         };
@@ -1496,6 +1902,20 @@ export interface operations {
                 music_style?: ("DEVOTIONAL" | "ROMANTIC_EMOTIONAL" | "CINEMATIC" | "BACKGROUND_AMBIENT" | "UNSPECIFIED")[] | null;
                 min_items?: number;
                 limit?: number;
+                /** @description Case-insensitive search across title, summary, themes, country, language, category, format */
+                q?: string | null;
+                theme?: string[] | null;
+                lifecycle?: ("emerging" | "developing" | "established" | "cooling" | "insufficient_evidence")[] | null;
+                momentum?: ("not_enough_data" | "observed_delta")[] | null;
+                freshness?: ("fresh" | "recent" | "established" | "unknown")[] | null;
+                competition?: ("low" | "moderate" | "high")[] | null;
+                evidence_confidence?: ("low" | "medium" | "high")[] | null;
+                evidence_label?: ("strong_historical_evidence" | "moderate_historical_evidence" | "limited_historical_evidence" | "insufficient_evidence")[] | null;
+                production_difficulty?: ("lower" | "moderate" | "higher" | "unknown")[] | null;
+                sort?: "evidence_and_recency" | "newest" | "confidence_then_items" | "freshness_then_items" | "momentum_coverage";
+                page?: number;
+                page_size?: number | null;
+                include_observations?: boolean;
                 platform?: "youtube" | "instagram" | "tiktok";
             };
             header?: never;
@@ -1511,6 +1931,154 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AIOpportunities"];
+                };
+            };
+            /** @description Invalid or unsupported request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The provider answered with something unusable */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The provider is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The provider timed out */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    ai_opportunity_facets_api_v1_ai_opportunities_facets_get: {
+        parameters: {
+            query?: {
+                basis?: "creator" | "discovery";
+                period?: string;
+                /** @description AI statuses; default CONFIRMED_AI and LIKELY_AI */
+                status?: ("CONFIRMED_AI" | "LIKELY_AI" | "POSSIBLY_AI" | "NOT_AI" | "UNKNOWN")[] | null;
+                category?: ("AI_MUSIC_VIDEO" | "AI_MUSIC_AUDIO" | "AI_VIDEO_WITH_MUSIC" | "AI_NORMAL_VIDEO" | "NORMAL_NON_AI" | "UNKNOWN")[] | null;
+                format?: ("short_form" | "long_form" | "live" | "unknown")[] | null;
+                creator_country?: string[] | null;
+                discovery_country?: string[] | null;
+                language?: string[] | null;
+                /** @description AI music only: VOCAL, INSTRUMENTAL or UNKNOWN */
+                vocal?: ("VOCAL" | "INSTRUMENTAL" | "UNKNOWN")[] | null;
+                /** @description AI music only; UNSPECIFIED = a music item with no style evidence */
+                music_style?: ("DEVOTIONAL" | "ROMANTIC_EMOTIONAL" | "CINEMATIC" | "BACKGROUND_AMBIENT" | "UNSPECIFIED")[] | null;
+                min_items?: number;
+                include_observations?: boolean;
+                platform?: "youtube" | "instagram" | "tiktok";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIOpportunityFacetsResponse"];
+                };
+            };
+            /** @description Invalid or unsupported request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The provider answered with something unusable */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The provider is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The provider timed out */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    ai_opportunity_detail_api_v1_ai_opportunities__opportunity_key__get: {
+        parameters: {
+            query?: {
+                basis?: ("creator" | "discovery") | null;
+                period?: string;
+                /** @description AI statuses; default CONFIRMED_AI and LIKELY_AI */
+                status?: ("CONFIRMED_AI" | "LIKELY_AI" | "POSSIBLY_AI" | "NOT_AI" | "UNKNOWN")[] | null;
+                min_items?: number;
+                include_observations?: boolean;
+                platform?: "youtube" | "instagram" | "tiktok";
+            };
+            header?: never;
+            path: {
+                opportunity_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIOpportunityDetail"];
+                };
+            };
+            /** @description Unknown opportunity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
                 };
             };
             /** @description Invalid or unsupported request */

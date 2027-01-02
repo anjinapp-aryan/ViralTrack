@@ -8,6 +8,7 @@ duration, broadcast status, publication time and raw views (the last two only fo
 """
 
 from viraltrack.intelligence.classifier import CLASSIFIER_VERSION, classify
+from viraltrack.intelligence.lifecycle import LifecycleStage, classify_lifecycle
 from viraltrack.intelligence.taxonomy import (
     AIStatus,
     Classification,
@@ -17,6 +18,7 @@ from viraltrack.intelligence.taxonomy import (
     CountryDimensions,
     FormatType,
 )
+from viraltrack.intelligence.themes import ThemeDetail, extract_theme_details
 
 __all__ = [
     "AIStatus",
@@ -27,5 +29,9 @@ __all__ = [
     "ContentSignals",
     "CountryDimensions",
     "FormatType",
+    "LifecycleStage",
+    "ThemeDetail",
     "classify",
+    "classify_lifecycle",
+    "extract_theme_details",
 ]

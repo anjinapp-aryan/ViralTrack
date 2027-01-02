@@ -13,6 +13,7 @@ import {
   type CreatorVideosParams,
   type CreatorsParams,
   type DiscoverParams,
+  type OpportunityDetailParams,
   type Readiness,
 } from './client'
 
@@ -157,5 +158,59 @@ export function useAiOpportunities(
       ),
     placeholderData: keepPreviousData,
     staleTime: 60 * 1000,
+  })
+}
+
+export function useAiOpportunityDetail(
+  key: string | null,
+  params?: Pick<
+    OpportunityDetailParams,
+    'basis' | 'period' | 'status' | 'min_items' | 'include_observations'
+  >
+) {
+  return useQuery({
+    enabled: key !== null && key.length > 0,
+    queryKey: ['ai-opportunity-detail', key, params],
+    queryFn: ({ signal }) =>
+      unwrap(
+        api.GET('/api/v1/ai/opportunities/{opportunity_key}', {
+          params: {
+            path: { opportunity_key: key as string },
+            query: { platform: 'youtube', ...params },
+          },
+          signal,
+        })
+      ),
+    staleTime: 60 * 1000,
+    retry: false,
+  })
+}
+
+export function useContentObservations(
+  contentId: string | null,
+  opts?: { window?: number; limit?: number; enabled?: boolean }
+) {
+  const enabled =
+    contentId !== null && contentId.length > 0 && opts?.enabled !== false
+  return useQuery({
+    enabled,
+    queryKey: ['content-observations', contentId, opts?.window, opts?.limit],
+    queryFn: ({ signal }) =>
+      unwrap(
+        api.GET('/api/v1/content/{content_id}/observations', {
+          params: {
+            path: { content_id: contentId as string },
+            query: {
+              platform: 'youtube',
+              metric: 'views',
+              ...(opts?.window !== undefined ? { window: opts.window } : {}),
+              ...(opts?.limit !== undefined ? { limit: opts.limit } : {}),
+            },
+          },
+          signal,
+        })
+      ),
+    staleTime: 60 * 1000,
+    retry: false,
   })
 }

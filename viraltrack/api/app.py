@@ -681,7 +681,7 @@ def create_app(
 
     # ---- AI content intelligence ----
 
-    ai.install(app, provider_for, origin, ERRORS)
+    ai.install(app, provider_for, origin, ERRORS, clock=app_clock)
     return app
 
 

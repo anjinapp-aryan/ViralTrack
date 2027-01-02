@@ -49,9 +49,41 @@ const FORMAT_PARAM: Record<
 }
 
 export const DEFAULT_PERIOD = '30d'
+const OPPORTUNITY_PAGE_SIZE = 20
+export const DEFAULT_OPPORTUNITY_SORT = 'evidence_and_recency'
+export const LIFECYCLE_STAGES = [
+  'emerging',
+  'developing',
+  'established',
+  'cooling',
+  'insufficient_evidence',
+] as const
+export const FRESHNESS_LEVELS = [
+  'fresh',
+  'recent',
+  'established',
+  'unknown',
+] as const
+export const COMPETITION_LEVELS = ['low', 'moderate', 'high'] as const
+export const CONFIDENCE_LEVELS = ['low', 'medium', 'high'] as const
+export const EVIDENCE_LABELS = [
+  'strong_historical_evidence',
+  'moderate_historical_evidence',
+  'limited_historical_evidence',
+  'insufficient_evidence',
+] as const
+export const DIFFICULTIES = ['lower', 'moderate', 'higher', 'unknown'] as const
+export const OPPORTUNITY_SORTS = [
+  'evidence_and_recency',
+  'newest',
+  'confidence_then_items',
+  'freshness_then_items',
+  'momentum_coverage',
+] as const
 const PAGE_SIZE = 24
 const CODE = /^([A-Z]{2}|unknown)$/
 const LANG = /^([a-z]{2,3}|unknown)$/
+const OPP_KEY = /^[A-Za-z0-9_|]{3,160}$/
 const periodValues = PERIODS.map((p) => p.value) as [string, ...string[]]
 
 const list = <T extends z.ZodTypeAny>(item: T) =>
@@ -69,6 +101,19 @@ export const aiSearchSchema = z.object({
   style: list(z.enum(MUSIC_STYLES)),
   sort: z.enum(['views', 'published_at']).optional().catch(undefined),
   page: z.number().int().min(1).max(20).optional().catch(undefined),
+  q: z.string().max(100).optional().catch(undefined),
+  lifecycle: list(z.enum(LIFECYCLE_STAGES)),
+  freshness: list(z.enum(FRESHNESS_LEVELS)),
+  competition: list(z.enum(COMPETITION_LEVELS)),
+  confidence: list(z.enum(CONFIDENCE_LEVELS)),
+  evidence_label: list(z.enum(EVIDENCE_LABELS)),
+  difficulty: list(z.enum(DIFFICULTIES)),
+  opp_sort: z.enum(OPPORTUNITY_SORTS).optional().catch(undefined),
+  min_items: z.number().int().min(2).max(50).optional().catch(undefined),
+  opp_page: z.number().int().min(1).max(50).optional().catch(undefined),
+  opp: z.string().regex(OPP_KEY).optional().catch(undefined),
+  view: z.enum(['cards', 'table']).optional().catch(undefined),
+  include_obs: z.boolean().optional().catch(undefined),
 })
 
 export type AiSearch = z.infer<typeof aiSearchSchema>
@@ -156,7 +201,40 @@ export function countriesParams(s: AiSearch): AiCountriesParams {
 }
 
 export function opportunitiesParams(s: AiSearch): AiOpportunitiesParams {
-  return { ...withCountry(common(s), s), basis: s.basis ?? 'creator' }
+  const p: AiOpportunitiesParams = {
+    ...withCountry(common(s), s),
+    basis: s.basis ?? 'creator',
+  }
+  const q = s.q?.trim()
+  if (q) p.q = q
+  if (s.lifecycle?.length) p.lifecycle = s.lifecycle
+  if (s.freshness?.length) p.freshness = s.freshness
+  if (s.competition?.length) p.competition = s.competition
+  if (s.confidence?.length) p.evidence_confidence = s.confidence
+  if (s.evidence_label?.length) p.evidence_label = s.evidence_label
+  if (s.difficulty?.length) p.production_difficulty = s.difficulty
+  if (s.opp_sort && s.opp_sort !== DEFAULT_OPPORTUNITY_SORT) p.sort = s.opp_sort
+  if (s.min_items !== undefined) p.min_items = s.min_items
+  if (s.opp_page !== undefined && s.opp_page > 1) p.page = s.opp_page
+  if (s.opp_page !== undefined || activeRadarFilters(s) > 0)
+    p.page_size = OPPORTUNITY_PAGE_SIZE
+  if (s.include_obs) p.include_observations = true
+  return p
+}
+
+/** Filters specific to Opportunity Radar (excluding shared AI workspace filters). */
+export function activeRadarFilters(s: AiSearch): number {
+  return [
+    s.q?.trim(),
+    s.lifecycle?.length,
+    s.freshness?.length,
+    s.competition?.length,
+    s.confidence?.length,
+    s.evidence_label?.length,
+    s.difficulty?.length,
+    s.min_items !== undefined,
+    s.include_obs,
+  ].filter(Boolean).length
 }
 
 /** The filters the page applies; a choice kept only for other pages is not counted. */

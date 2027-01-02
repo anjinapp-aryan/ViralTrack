@@ -10,6 +10,7 @@ declared channel country, language, duration, broadcast status, publication time
 
 from __future__ import annotations
 
+import logging
 import math
 import re
 import threading
@@ -22,11 +23,13 @@ from typing import Literal
 from fastapi import FastAPI, Query
 
 from viraltrack.api import schemas, serialize
-from viraltrack.domain import DataOrigin
-from viraltrack.domain.errors import RateLimited
+from viraltrack.domain import Capability, DataOrigin
+from viraltrack.domain.errors import NotFound, ProviderError, RateLimited, UnsupportedCapability
 from viraltrack.intelligence import corpus, opportunities
+from viraltrack.intelligence import momentum as momentum_rules
 from viraltrack.intelligence.classifier import CLASSIFIER_VERSION
 from viraltrack.intelligence.corpus import ClassifiedItem, Filters
+from viraltrack.intelligence.momentum import VideoMomentum
 from viraltrack.intelligence.taxonomy import (
     DEFAULT_AI_STATUSES,
     AIStatus,
@@ -37,12 +40,17 @@ from viraltrack.providers.base import DiscoveryQuery, PlatformProvider
 from viraltrack.providers.youtube.provider import MAX_CREATOR_FOLLOWERS
 
 CORPUS_LIMIT = 500
+logger = logging.getLogger(__name__)
 CORPUS_TTL_SECONDS = 60
 RECENT_ITEMS = 8
 PAGE_SIZE_MAX = 100
 PERIOD_PATTERN = r"^(all|[1-9][0-9]{0,3}[hd])$"
 COUNTRY_VALUE = r"^([A-Z]{2}|unknown)$"
 LANGUAGE_VALUE = r"^([a-z]{2,3}|unknown)$"
+OPPORTUNITY_KEY_PATTERN = r"^[A-Za-z0-9_|]{3,160}$"
+OBSERVATION_BATCH_CAP = 500
+OBSERVATION_WINDOW_DAYS = 30
+OBSERVATION_LIMIT_PER_VIDEO = 100
 
 CORPUS_NOTE = (
     "Counts describe the collected corpus examined for this answer, not the platform and not any country's "
@@ -360,6 +368,24 @@ def install(
         music_style: list[MusicStyle] | None = q_style(),
         min_items: int = Query(opportunities.MIN_ITEMS_DEFAULT, ge=2, le=50),
         limit: int = Query(20, ge=1, le=50),
+        q: str | None = Query(
+            None,
+            max_length=100,
+            description="Case-insensitive search across title, summary, themes, country, language, "
+            "category, format",
+        ),
+        theme: list[str] | None = Query(None),
+        lifecycle: list[schemas.LifecycleStageName] | None = Query(None),
+        momentum: list[schemas.MomentumStatusName] | None = Query(None),
+        freshness: list[Literal["fresh", "recent", "established", "unknown"]] | None = Query(None),
+        competition: list[Literal["low", "moderate", "high"]] | None = Query(None),
+        evidence_confidence: list[Literal["low", "medium", "high"]] | None = Query(None),
+        evidence_label: list[schemas.HistoricalEvidenceLabelName] | None = Query(None),
+        production_difficulty: list[schemas.DifficultyName] | None = Query(None),
+        sort: schemas.OpportunitySortName = Query("evidence_and_recency"),
+        page: int = Query(1, ge=1, le=50),
+        page_size: int | None = Query(None, ge=1, le=50),
+        include_observations: bool = Query(False),
         platform: schemas.PlatformName = Query("youtube"),
     ):
         _check_codes(creator_country, discovery_country, language)
@@ -367,13 +393,337 @@ def install(
         f = filters(
             status, category, format, creator_country, discovery_country, language, vocal, music_style
         )
-        found = opportunities.find(corpus.apply(c.items, f), basis, min_items, now=clock())[:limit]
+        matching = corpus.apply(c.items, f)
+        eval_now = _eval_now(clock)
+        if include_observations:
+            video_momenta, obs_meta, obs_notes = _load_observations_for_items(
+                provider_for(platform), matching, eval_now
+            )
+        else:
+            video_momenta, obs_meta, obs_notes = None, None, []
+        found_all = opportunities.find(
+            matching,
+            basis,
+            min_items,
+            now=eval_now,
+            video_momenta=video_momenta,
+            observation_meta=obs_meta,
+            corpus_limit_reached=bool(c.meta.get("candidate_limit_reached", False)),
+        )
+        ranked = opportunities.filter_and_rank(
+            found_all,
+            search=q,
+            lifecycles=lifecycle or (),
+            momentum_levels=momentum or (),
+            freshness_levels=freshness or (),
+            competition_levels=competition or (),
+            confidence_levels=evidence_confidence or (),
+            evidence_labels=evidence_label or (),
+            production_difficulties=production_difficulty or (),
+            themes_filter=theme or (),
+            sort=sort,
+        )
+        effective_page_size = page_size if page_size is not None else limit
+        start = (page - 1) * effective_page_size
+        chunk = ranked[start : start + effective_page_size]
+        meta = {**c.meta, "notes": [*c.meta["notes"], *obs_notes]}
         return schemas.AIOpportunities(
-            meta=schemas.CorpusMeta(**c.meta),
+            meta=schemas.CorpusMeta(**meta),
             basis=basis,
             min_items=min_items,
-            data=[opportunity(o) for o in found],
+            sort=sort,
+            page=page,
+            page_size=effective_page_size,
+            returned=len(chunk),
+            total=len(ranked),
+            has_more=start + effective_page_size < len(ranked),
+            summary=schemas.RadarSummaryOut(**opportunities.summarize_radar(ranked)),
+            facets=schemas.RadarFacetsOut(**opportunities.compute_facets(found_all)),
+            data=[opportunity(o) for o in chunk],
         )
+
+    @app.get(
+        "/api/v1/ai/opportunities/facets",
+        response_model=schemas.AIOpportunityFacetsResponse,
+        summary="Summary counts and available filter values for Opportunity Radar.",
+        **common,
+    )
+    def ai_opportunity_facets(
+        basis: Literal["creator", "discovery"] = Query("creator"),
+        period: str = Query("30d", pattern=PERIOD_PATTERN),
+        status: list[Status] | None = q_status(),
+        category: list[Category] | None = Query(None),
+        format: list[Format] | None = Query(None),
+        creator_country: list[str] | None = Query(None),
+        discovery_country: list[str] | None = Query(None),
+        language: list[str] | None = Query(None),
+        vocal: list[Vocal] | None = q_vocal(),
+        music_style: list[MusicStyle] | None = q_style(),
+        min_items: int = Query(opportunities.MIN_ITEMS_DEFAULT, ge=2, le=50),
+        include_observations: bool = Query(False),
+        platform: schemas.PlatformName = Query("youtube"),
+    ):
+        _check_codes(creator_country, discovery_country, language)
+        c = load(platform, period)
+        f = filters(
+            status, category, format, creator_country, discovery_country, language, vocal, music_style
+        )
+        matching = corpus.apply(c.items, f)
+        eval_now = _eval_now(clock)
+        if include_observations:
+            video_momenta, obs_meta, obs_notes = _load_observations_for_items(
+                provider_for(platform), matching, eval_now
+            )
+        else:
+            video_momenta, obs_meta, obs_notes = None, None, []
+        found_all = opportunities.find(
+            matching,
+            basis,
+            min_items,
+            now=eval_now,
+            video_momenta=video_momenta,
+            observation_meta=obs_meta,
+            corpus_limit_reached=bool(c.meta.get("candidate_limit_reached", False)),
+        )
+        meta = {**c.meta, "notes": [*c.meta["notes"], *obs_notes]}
+        return schemas.AIOpportunityFacetsResponse(
+            meta=schemas.CorpusMeta(**meta),
+            basis=basis,
+            min_items=min_items,
+            summary=schemas.RadarSummaryOut(**opportunities.summarize_radar(found_all)),
+            facets=schemas.RadarFacetsOut(**opportunities.compute_facets(found_all)),
+        )
+
+    @app.get(
+        "/api/v1/ai/opportunities/{opportunity_key}",
+        response_model=schemas.AIOpportunityDetail,
+        summary="Full detail for one opportunity group, with optional per-item observation previews.",
+        responses={
+            **errors,
+            404: {"model": schemas.ErrorOut, "description": "Unknown opportunity"},
+        },
+        tags=["ai-intelligence"],
+    )
+    def ai_opportunity_detail(
+        opportunity_key: str,
+        basis: Literal["creator", "discovery"] | None = Query(None),
+        period: str = Query("30d", pattern=PERIOD_PATTERN),
+        status: list[Status] | None = q_status(),
+        min_items: int = Query(opportunities.MIN_ITEMS_DEFAULT, ge=2, le=50),
+        include_observations: bool = Query(False),
+        platform: schemas.PlatformName = Query("youtube"),
+    ):
+        if not re.fullmatch(OPPORTUNITY_KEY_PATTERN, opportunity_key):
+            raise ValueError("invalid opportunity key")
+        if (
+            basis is not None
+            and opportunity_key.endswith(("|creator", "|discovery"))
+            and not opportunity_key.endswith(f"|{basis}")
+        ):
+            raise ValueError("basis does not match opportunity key")
+        if basis is not None:
+            effective_basis = basis
+        elif opportunity_key.endswith("|discovery"):
+            effective_basis = "discovery"
+        else:
+            effective_basis = "creator"
+        c = load(platform, period)
+        f = filters(status, None, None, None, None, None)
+        matching = corpus.apply(c.items, f)
+        eval_now = _eval_now(clock)
+        corpus_limit_reached = bool(c.meta.get("candidate_limit_reached", False))
+        found_base = opportunities.find(
+            matching,
+            effective_basis,
+            min_items,
+            now=eval_now,
+            corpus_limit_reached=corpus_limit_reached,
+        )
+        target = next((o for o in found_base if o.key == opportunity_key), None)
+        if target is None:
+            raise NotFound("youtube", opportunity_key)
+
+        obs_notes: list[str] = []
+        previews: list[schemas.AIOpportunityObservationPreview] = []
+        if include_observations:
+            group_members = [
+                i
+                for i in matching
+                if i.classification.category is target.category
+                and i.classification.format.format_type is target.format_type
+                and i.country.language_code == target.language_code
+                and (
+                    i.country.creator_country == target.country
+                    if effective_basis == "creator"
+                    else (
+                        target.country in i.country.discovery_countries
+                        if target.country is not None
+                        else not i.country.discovery_countries
+                    )
+                )
+            ]
+            video_momenta, obs_meta, obs_notes = _load_observations_for_items(
+                provider_for(platform), group_members, eval_now
+            )
+            found_with_obs = opportunities.find(
+                matching,
+                effective_basis,
+                min_items,
+                now=eval_now,
+                video_momenta=video_momenta,
+                observation_meta=obs_meta,
+                corpus_limit_reached=corpus_limit_reached,
+            )
+            target = next((o for o in found_with_obs if o.key == opportunity_key), target)
+            if video_momenta is not None:
+                for ev in target.evidence[:10]:
+                    cid = ev.content.content_id
+                    vm = video_momenta.get(cid)
+                    if vm is None:
+                        continue
+                    previews.append(
+                        schemas.AIOpportunityObservationPreview(
+                            content_id=cid,
+                            momentum_status=vm.status.value,
+                            reason=vm.reason,
+                            observation_count=vm.observation_count,
+                            span_hours=vm.span_hours,
+                            views_delta=vm.views_delta,
+                            views_per_day=vm.views_per_day,
+                            negative_delta_detected=vm.negative_delta_detected,
+                            age_bucket=vm.age_bucket,
+                        )
+                    )
+
+        meta = {**c.meta, "notes": [*c.meta["notes"], *obs_notes]}
+        return schemas.AIOpportunityDetail(
+            meta=schemas.CorpusMeta(**meta),
+            basis=effective_basis,
+            min_items=min_items,
+            data=opportunity(target),
+            observation_previews=previews,
+            observation_notes=obs_notes,
+        )
+
+
+def _eval_now(clock: Callable[[], datetime]) -> datetime:
+    raw_now = clock()
+    if raw_now.tzinfo is None:
+        raise ValueError("clock must return a timezone-aware datetime")
+    return raw_now.astimezone(timezone.utc)
+
+
+def _load_observations_for_items(
+    provider: PlatformProvider,
+    items: list[ClassifiedItem],
+    eval_now: datetime,
+) -> tuple[dict[str, VideoMomentum] | None, dict[str, object] | None, list[str]]:
+    unique_ids = list(dict.fromkeys(i.content.content_id for i in items))
+    if not unique_ids:
+        return (
+            {},
+            {
+                "source_status": "available",
+                "requested_ids": set(),
+                "missing_ids": set(),
+                "failed_ids": set(),
+                "truncated_ids": set(),
+            },
+            [],
+        )
+    if not provider.capabilities().supports(Capability.CONTENT_HISTORY):
+        return (
+            None,
+            {
+                "source_status": "unavailable",
+                "requested_ids": set(unique_ids),
+                "missing_ids": set(),
+                "failed_ids": set(),
+                "truncated_ids": set(),
+            },
+            [
+                "Historical observations are not supported by this provider; "
+                "momentum remains not_enough_data."
+            ],
+        )
+    batch_ids = unique_ids[:OBSERVATION_BATCH_CAP]
+    try:
+        batch = provider.get_content_observations_batch(
+            batch_ids,
+            metric="views",
+            window_days=OBSERVATION_WINDOW_DAYS,
+            limit_per_video=OBSERVATION_LIMIT_PER_VIDEO,
+            now=eval_now,
+        )
+    except (UnsupportedCapability, RateLimited, ProviderError, ValueError):
+        return (
+            None,
+            {
+                "source_status": "unavailable",
+                "requested_ids": set(batch_ids),
+                "missing_ids": set(),
+                "failed_ids": set(),
+                "truncated_ids": set(),
+            },
+            [
+                "Historical observations are currently unavailable; "
+                "momentum remains not_enough_data."
+            ],
+        )
+
+    missing_set = set(batch.missing)
+    failed_set = set(batch.failed.keys())
+    truncated_set = set(batch.truncated)
+    video_momenta: dict[str, VideoMomentum] = {}
+    for cid, series in batch.series.items():
+        try:
+            cleaned = momentum_rules.clean_observations(
+                series.points,
+                now=eval_now,
+                retention_window_days=series.retention_window_days,
+                expected_origin=series.origin,
+            )
+            video_momenta[cid] = momentum_rules.compute_momentum_from_cleaned(
+                cleaned,
+                now=eval_now,
+                published_at=batch.published_at.get(cid),
+            )
+        except ValueError:
+            logger.warning("Skipping invalid observation series for item %r", cid)
+            failed_set.add(cid)
+    source_status = (
+        "partial"
+        if (
+            missing_set
+            or failed_set
+            or truncated_set
+            or len(video_momenta) < len(batch_ids)
+        )
+        else "available"
+    )
+    parts = [f"{len(video_momenta)} series loaded"]
+    if missing_set:
+        parts.append(f"{len(missing_set)} missing")
+    if failed_set:
+        parts.append(f"{len(failed_set)} failed")
+    if truncated_set:
+        parts.append(f"{len(truncated_set)} truncated")
+    notes = [f"Historical observations requested for {len(batch_ids)} item(s): {', '.join(parts)}."]
+    if len(unique_ids) > OBSERVATION_BATCH_CAP:
+        notes.append(
+            f"Observation reads were capped at {OBSERVATION_BATCH_CAP} unique item(s) per request."
+        )
+    return (
+        video_momenta,
+        {
+            "source_status": source_status,
+            "requested_ids": set(batch_ids),
+            "missing_ids": missing_set,
+            "failed_ids": failed_set,
+            "truncated_ids": truncated_set,
+        },
+        notes,
+    )
 
 
 def _check_codes(countries, more_countries, languages) -> None:
@@ -479,4 +829,22 @@ def opportunity(o: opportunities.Opportunity) -> schemas.Opportunity:
         ],
         assessment=schemas.Assessment(**o.assessment),
         brief=schemas.CreativeBrief(**o.brief),
+        title=o.title,
+        lifecycle=schemas.LifecycleOut(**o.lifecycle) if o.lifecycle else None,
+        theme_details=[schemas.ThemeDetailOut(**d) for d in o.theme_details],
+        music_profile_summary=(
+            schemas.MusicProfileSummaryOut(**o.music_profile_summary)
+            if o.music_profile_summary
+            else None
+        ),
+        date_range=schemas.DateRangeOut(**o.date_range) if o.date_range else None,
+        observation_coverage=(
+            schemas.ObservationCoverageOut(**o.observation_coverage)
+            if o.observation_coverage
+            else None
+        ),
+        explanation=(
+            schemas.OpportunityExplanationOut(**o.explanation) if o.explanation else None
+        ),
+        ranking_reason=o.ranking_reason,
     )

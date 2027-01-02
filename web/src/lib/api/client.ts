@@ -32,6 +32,11 @@ export type AiSummary = Schemas['AISummary']
 export type AiCountries = Schemas['AICountries']
 export type AiOpportunities = Schemas['AIOpportunities']
 export type AiOpportunity = Schemas['Opportunity']
+export type AiOpportunityDetail = Schemas['AIOpportunityDetail']
+export type AiOpportunityFacetsResponse = Schemas['AIOpportunityFacetsResponse']
+export type ObservationSeriesOut = Schemas['ObservationSeriesOut']
+export type RadarSummary = Schemas['RadarSummaryOut']
+export type RadarFacets = Schemas['RadarFacetsOut']
 export type CorpusMeta = Schemas['CorpusMeta']
 export type Count = Schemas['Count']
 export type CountryRow = Schemas['CountryRow']
@@ -47,6 +52,9 @@ export type AiCountriesParams = NonNullable<
 >
 export type AiOpportunitiesParams = NonNullable<
   paths['/api/v1/ai/opportunities']['get']['parameters']['query']
+>
+export type OpportunityDetailParams = NonNullable<
+  paths['/api/v1/ai/opportunities/{opportunity_key}']['get']['parameters']['query']
 >
 
 // `fetch` is looked up on every request (not captured once), so the page always uses the current one.

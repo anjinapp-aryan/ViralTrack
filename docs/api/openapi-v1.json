@@ -152,11 +152,68 @@
             "title": "Data",
             "type": "array"
           },
+          "facets": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RadarFacetsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "has_more": {
+            "default": false,
+            "title": "Has More",
+            "type": "boolean"
+          },
           "meta": {
             "$ref": "#/components/schemas/CorpusMeta"
           },
           "min_items": {
             "title": "Min Items",
+            "type": "integer"
+          },
+          "page": {
+            "default": 1,
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "default": 20,
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "returned": {
+            "default": 0,
+            "title": "Returned",
+            "type": "integer"
+          },
+          "sort": {
+            "default": "evidence_and_recency",
+            "enum": [
+              "evidence_and_recency",
+              "newest",
+              "confidence_then_items",
+              "freshness_then_items",
+              "momentum_coverage"
+            ],
+            "title": "Sort",
+            "type": "string"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RadarSummaryOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "total": {
+            "default": 0,
+            "title": "Total",
             "type": "integer"
           }
         },
@@ -167,6 +224,165 @@
           "data"
         ],
         "title": "AIOpportunities",
+        "type": "object"
+      },
+      "AIOpportunityDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "basis": {
+            "enum": [
+              "creator",
+              "discovery"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Opportunity"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/CorpusMeta"
+          },
+          "min_items": {
+            "title": "Min Items",
+            "type": "integer"
+          },
+          "observation_notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Observation Notes",
+            "type": "array"
+          },
+          "observation_previews": {
+            "items": {
+              "$ref": "#/components/schemas/AIOpportunityObservationPreview"
+            },
+            "title": "Observation Previews",
+            "type": "array"
+          }
+        },
+        "required": [
+          "meta",
+          "basis",
+          "min_items",
+          "data"
+        ],
+        "title": "AIOpportunityDetail",
+        "type": "object"
+      },
+      "AIOpportunityFacetsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "basis": {
+            "enum": [
+              "creator",
+              "discovery"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "facets": {
+            "$ref": "#/components/schemas/RadarFacetsOut"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/CorpusMeta"
+          },
+          "min_items": {
+            "title": "Min Items",
+            "type": "integer"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/RadarSummaryOut"
+          }
+        },
+        "required": [
+          "meta",
+          "basis",
+          "min_items",
+          "summary",
+          "facets"
+        ],
+        "title": "AIOpportunityFacetsResponse",
+        "type": "object"
+      },
+      "AIOpportunityObservationPreview": {
+        "additionalProperties": false,
+        "properties": {
+          "age_bucket": {
+            "title": "Age Bucket",
+            "type": "string"
+          },
+          "content_id": {
+            "title": "Content Id",
+            "type": "string"
+          },
+          "momentum_status": {
+            "enum": [
+              "not_enough_data",
+              "observed_delta"
+            ],
+            "title": "Momentum Status",
+            "type": "string"
+          },
+          "negative_delta_detected": {
+            "title": "Negative Delta Detected",
+            "type": "boolean"
+          },
+          "observation_count": {
+            "title": "Observation Count",
+            "type": "integer"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "span_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Span Hours"
+          },
+          "views_delta": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Views Delta"
+          },
+          "views_per_day": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Views Per Day"
+          }
+        },
+        "required": [
+          "content_id",
+          "momentum_status",
+          "reason",
+          "observation_count",
+          "span_hours",
+          "views_delta",
+          "views_per_day",
+          "negative_delta_detected",
+          "age_bucket"
+        ],
+        "title": "AIOpportunityObservationPreview",
         "type": "object"
       },
       "AIPage": {
@@ -622,6 +838,16 @@
       "CompetitionOut": {
         "additionalProperties": false,
         "properties": {
+          "corpus_limit_reached": {
+            "default": false,
+            "title": "Corpus Limit Reached",
+            "type": "boolean"
+          },
+          "creator_concentration": {
+            "default": 0.0,
+            "title": "Creator Concentration",
+            "type": "number"
+          },
           "distinct_creators": {
             "title": "Distinct Creators",
             "type": "integer"
@@ -638,6 +864,11 @@
             ],
             "title": "Level",
             "type": "string"
+          },
+          "max_creator_share": {
+            "default": 0.0,
+            "title": "Max Creator Share",
+            "type": "number"
           },
           "reason": {
             "title": "Reason",
@@ -1384,6 +1615,51 @@
         "title": "CreatorSummary",
         "type": "object"
       },
+      "DateRangeOut": {
+        "additionalProperties": false,
+        "properties": {
+          "dated_items": {
+            "title": "Dated Items",
+            "type": "integer"
+          },
+          "earliest_published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Earliest Published At"
+          },
+          "newest_published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Newest Published At"
+          },
+          "undated_items": {
+            "title": "Undated Items",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "earliest_published_at",
+          "newest_published_at",
+          "dated_items",
+          "undated_items"
+        ],
+        "title": "DateRangeOut",
+        "type": "object"
+      },
       "ErrorBody": {
         "additionalProperties": false,
         "properties": {
@@ -1453,6 +1729,16 @@
       "EvidenceConfidenceOut": {
         "additionalProperties": false,
         "properties": {
+          "classifier_version": {
+            "default": "",
+            "title": "Classifier Version",
+            "type": "string"
+          },
+          "completeness_ratio": {
+            "default": 0.0,
+            "title": "Completeness Ratio",
+            "type": "number"
+          },
           "distinct_creators": {
             "title": "Distinct Creators",
             "type": "integer"
@@ -1473,12 +1759,37 @@
             "title": "Level",
             "type": "string"
           },
+          "missing_signals_count": {
+            "default": 0,
+            "title": "Missing Signals Count",
+            "type": "integer"
+          },
           "strong_ai_evidence": {
             "title": "Strong Ai Evidence",
             "type": "integer"
           },
+          "strong_evidence_ratio": {
+            "default": 0.0,
+            "title": "Strong Evidence Ratio",
+            "type": "number"
+          },
           "supporting_items": {
             "title": "Supporting Items",
+            "type": "integer"
+          },
+          "undated_count": {
+            "default": 0,
+            "title": "Undated Count",
+            "type": "integer"
+          },
+          "unknown_country_count": {
+            "default": 0,
+            "title": "Unknown Country Count",
+            "type": "integer"
+          },
+          "unknown_language_count": {
+            "default": 0,
+            "title": "Unknown Language Count",
             "type": "integer"
           }
         },
@@ -1718,6 +2029,11 @@
       "FreshnessOut": {
         "additionalProperties": false,
         "properties": {
+          "dated_items": {
+            "default": 0,
+            "title": "Dated Items",
+            "type": "integer"
+          },
           "earliest_published_at": {
             "anyOf": [
               {
@@ -1740,6 +2056,17 @@
             "title": "Level",
             "type": "string"
           },
+          "median_age_days": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Age Days"
+          },
           "newest_published_at": {
             "anyOf": [
               {
@@ -1755,6 +2082,27 @@
           "reason": {
             "title": "Reason",
             "type": "string"
+          },
+          "recent_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recent Share"
+          },
+          "total_items": {
+            "default": 0,
+            "title": "Total Items",
+            "type": "integer"
+          },
+          "undated_items": {
+            "default": 0,
+            "title": "Undated Items",
+            "type": "integer"
           }
         },
         "required": [
@@ -1834,6 +2182,53 @@
           "data"
         ],
         "title": "Item[ObservationSeriesOut]",
+        "type": "object"
+      },
+      "LifecycleOut": {
+        "additionalProperties": false,
+        "properties": {
+          "limitations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Limitations",
+            "type": "array"
+          },
+          "method_version": {
+            "title": "Method Version",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "signals_used": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Signals Used",
+            "type": "array"
+          },
+          "stage": {
+            "enum": [
+              "emerging",
+              "developing",
+              "established",
+              "cooling",
+              "insufficient_evidence"
+            ],
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage",
+          "reason",
+          "method_version",
+          "signals_used",
+          "limitations"
+        ],
+        "title": "LifecycleOut",
         "type": "object"
       },
       "MetricOut": {
@@ -1967,14 +2362,100 @@
       "MomentumOut": {
         "additionalProperties": false,
         "properties": {
+          "age_buckets": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Age Buckets",
+            "type": "object"
+          },
+          "caveats": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Caveats",
+            "type": "array"
+          },
+          "coverage_ratio": {
+            "default": 0.0,
+            "title": "Coverage Ratio",
+            "type": "number"
+          },
+          "eligible_items": {
+            "default": 0,
+            "title": "Eligible Items",
+            "type": "integer"
+          },
+          "evidence_label": {
+            "default": "insufficient_evidence",
+            "enum": [
+              "strong_historical_evidence",
+              "moderate_historical_evidence",
+              "limited_historical_evidence",
+              "insufficient_evidence"
+            ],
+            "title": "Evidence Label",
+            "type": "string"
+          },
           "level": {
-            "const": "not_enough_data",
+            "enum": [
+              "not_enough_data",
+              "observed_delta"
+            ],
             "title": "Level",
             "type": "string"
+          },
+          "median_span_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Span Hours"
+          },
+          "median_views_delta": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Views Delta"
+          },
+          "median_views_per_day": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Views Per Day"
+          },
+          "method_version": {
+            "default": "momentum-rules/0.1.0",
+            "title": "Method Version",
+            "type": "string"
+          },
+          "negative_delta_count": {
+            "default": 0,
+            "title": "Negative Delta Count",
+            "type": "integer"
           },
           "reason": {
             "title": "Reason",
             "type": "string"
+          },
+          "total_items": {
+            "default": 0,
+            "title": "Total Items",
+            "type": "integer"
           }
         },
         "required": [
@@ -2037,6 +2518,97 @@
           "rules_version"
         ],
         "title": "MusicOut",
+        "type": "object"
+      },
+      "MusicProfileSummaryOut": {
+        "additionalProperties": false,
+        "properties": {
+          "profiled_items": {
+            "title": "Profiled Items",
+            "type": "integer"
+          },
+          "style_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Style Counts",
+            "type": "object"
+          },
+          "vocal_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Vocal Counts",
+            "type": "object"
+          }
+        },
+        "required": [
+          "vocal_counts",
+          "style_counts",
+          "profiled_items"
+        ],
+        "title": "MusicProfileSummaryOut",
+        "type": "object"
+      },
+      "ObservationCoverageOut": {
+        "additionalProperties": false,
+        "properties": {
+          "eligible_items": {
+            "title": "Eligible Items",
+            "type": "integer"
+          },
+          "failed_items": {
+            "title": "Failed Items",
+            "type": "integer"
+          },
+          "historical_evidence_label": {
+            "enum": [
+              "strong_historical_evidence",
+              "moderate_historical_evidence",
+              "limited_historical_evidence",
+              "insufficient_evidence"
+            ],
+            "title": "Historical Evidence Label",
+            "type": "string"
+          },
+          "missing_items": {
+            "title": "Missing Items",
+            "type": "integer"
+          },
+          "requested_items": {
+            "title": "Requested Items",
+            "type": "integer"
+          },
+          "series_available": {
+            "title": "Series Available",
+            "type": "integer"
+          },
+          "source_status": {
+            "enum": [
+              "not_requested",
+              "unavailable",
+              "partial",
+              "available"
+            ],
+            "title": "Source Status",
+            "type": "string"
+          },
+          "truncated_items": {
+            "title": "Truncated Items",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "requested_items",
+          "series_available",
+          "eligible_items",
+          "missing_items",
+          "failed_items",
+          "truncated_items",
+          "historical_evidence_label",
+          "source_status"
+        ],
+        "title": "ObservationCoverageOut",
         "type": "object"
       },
       "ObservationPointOut": {
@@ -2348,12 +2920,32 @@
             "title": "Country Basis",
             "type": "string"
           },
+          "date_range": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DateRangeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "evidence": {
             "items": {
               "$ref": "#/components/schemas/EvidenceItem"
             },
             "title": "Evidence",
             "type": "array"
+          },
+          "explanation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpportunityExplanationOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "format_type": {
             "enum": [
@@ -2366,7 +2958,7 @@
             "type": "string"
           },
           "item_count": {
-            "description": "collected items that support it; the only ordering input",
+            "description": "collected items that support it; the default ordering input",
             "title": "Item Count",
             "type": "integer"
           },
@@ -2385,6 +2977,26 @@
             ],
             "title": "Language Code"
           },
+          "lifecycle": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LifecycleOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "music_profile_summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MusicProfileSummaryOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "newest_published_at": {
             "anyOf": [
               {
@@ -2397,9 +3009,31 @@
             ],
             "title": "Newest Published At"
           },
+          "observation_coverage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ObservationCoverageOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ranking_reason": {
+            "default": "",
+            "title": "Ranking Reason",
+            "type": "string"
+          },
           "summary": {
             "title": "Summary",
             "type": "string"
+          },
+          "theme_details": {
+            "items": {
+              "$ref": "#/components/schemas/ThemeDetailOut"
+            },
+            "title": "Theme Details",
+            "type": "array"
           },
           "themes": {
             "items": {
@@ -2407,6 +3041,11 @@
             },
             "title": "Themes",
             "type": "array"
+          },
+          "title": {
+            "default": "",
+            "title": "Title",
+            "type": "string"
           }
         },
         "required": [
@@ -2425,6 +3064,41 @@
           "brief"
         ],
         "title": "Opportunity",
+        "type": "object"
+      },
+      "OpportunityExplanationOut": {
+        "additionalProperties": false,
+        "properties": {
+          "original_creative_directions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Original Creative Directions",
+            "type": "array"
+          },
+          "supporting_evidence_summary": {
+            "title": "Supporting Evidence Summary",
+            "type": "string"
+          },
+          "unknowns_and_limitations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unknowns And Limitations",
+            "type": "array"
+          },
+          "why_opportunity": {
+            "title": "Why Opportunity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "why_opportunity",
+          "supporting_evidence_summary",
+          "unknowns_and_limitations",
+          "original_creative_directions"
+        ],
+        "title": "OpportunityExplanationOut",
         "type": "object"
       },
       "PageMeta": {
@@ -2634,6 +3308,220 @@
         "title": "PlatformOut",
         "type": "object"
       },
+      "RadarFacetsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "categories": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "competition_levels": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Competition Levels",
+            "type": "array"
+          },
+          "confidence_levels": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Confidence Levels",
+            "type": "array"
+          },
+          "countries": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Countries",
+            "type": "array"
+          },
+          "evidence_labels": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Evidence Labels",
+            "type": "array"
+          },
+          "formats": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Formats",
+            "type": "array"
+          },
+          "freshness_levels": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Freshness Levels",
+            "type": "array"
+          },
+          "languages": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Languages",
+            "type": "array"
+          },
+          "lifecycles": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Lifecycles",
+            "type": "array"
+          },
+          "momentum_levels": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Momentum Levels",
+            "type": "array"
+          },
+          "production_difficulties": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Production Difficulties",
+            "type": "array"
+          },
+          "themes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Themes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "lifecycles",
+          "categories",
+          "formats",
+          "countries",
+          "languages",
+          "themes",
+          "momentum_levels",
+          "freshness_levels",
+          "competition_levels",
+          "confidence_levels",
+          "evidence_labels",
+          "production_difficulties"
+        ],
+        "title": "RadarFacetsOut",
+        "type": "object"
+      },
+      "RadarSummaryOut": {
+        "additionalProperties": false,
+        "properties": {
+          "by_category": {
+            "items": {
+              "$ref": "#/components/schemas/Count"
+            },
+            "title": "By Category",
+            "type": "array"
+          },
+          "by_competition": {
+            "items": {
+              "$ref": "#/components/schemas/Count"
+            },
+            "title": "By Competition",
+            "type": "array"
+          },
+          "by_country": {
+            "items": {
+              "$ref": "#/components/schemas/Count"
+            },
+            "title": "By Country",
+            "type": "array"
+          },
+          "by_evidence_confidence": {
+            "items": {
+              "$ref": "#/components/schemas/Count"
+            },
+            "title": "By Evidence Confidence",
+            "type": "array"
+          },
+          "by_format": {
+            "items": {
+              "$ref": "#/components/schemas/Count"
+            },
+            "title": "By Format",
+            "type": "array"
+          },
+          "by_freshness": {
+            "items": {
+              "$ref": "#/components/schemas/Count"
+            },
+            "title": "By Freshness",
+            "type": "array"
+          },
+          "by_historical_evidence": {
+            "items": {
+              "$ref": "#/components/schemas/Count"
+            },
+            "title": "By Historical Evidence",
+            "type": "array"
+          },
+          "by_language": {
+            "items": {
+              "$ref": "#/components/schemas/Count"
+            },
+            "title": "By Language",
+            "type": "array"
+          },
+          "by_lifecycle": {
+            "items": {
+              "$ref": "#/components/schemas/Count"
+            },
+            "title": "By Lifecycle",
+            "type": "array"
+          },
+          "distinct_creators": {
+            "title": "Distinct Creators",
+            "type": "integer"
+          },
+          "distinct_evidence_items": {
+            "title": "Distinct Evidence Items",
+            "type": "integer"
+          },
+          "top_themes": {
+            "items": {
+              "$ref": "#/components/schemas/Count"
+            },
+            "title": "Top Themes",
+            "type": "array"
+          },
+          "total_opportunities": {
+            "title": "Total Opportunities",
+            "type": "integer"
+          },
+          "total_supporting_items": {
+            "title": "Total Supporting Items",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_opportunities",
+          "total_supporting_items",
+          "distinct_evidence_items",
+          "distinct_creators",
+          "by_lifecycle",
+          "by_category",
+          "by_format",
+          "by_country",
+          "by_language",
+          "by_evidence_confidence",
+          "by_freshness",
+          "by_competition",
+          "by_historical_evidence",
+          "top_themes"
+        ],
+        "title": "RadarSummaryOut",
+        "type": "object"
+      },
       "ReproducibilityOut": {
         "additionalProperties": false,
         "properties": {
@@ -2645,6 +3533,13 @@
             "const": "owner_assessment_required",
             "title": "Level",
             "type": "string"
+          },
+          "originality_requirements": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Originality Requirements",
+            "type": "array"
           },
           "production_difficulty": {
             "enum": [
@@ -2747,6 +3642,58 @@
           "items"
         ],
         "title": "Theme",
+        "type": "object"
+      },
+      "ThemeDetailOut": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "title": "Items",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "word",
+              "phrase",
+              "tag"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "share": {
+            "title": "Share",
+            "type": "number"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "strength": {
+            "enum": [
+              "strong",
+              "moderate",
+              "weak"
+            ],
+            "title": "Strength",
+            "type": "string"
+          },
+          "term": {
+            "title": "Term",
+            "type": "string"
+          }
+        },
+        "required": [
+          "term",
+          "items",
+          "share",
+          "strength",
+          "kind",
+          "sources"
+        ],
+        "title": "ThemeDetailOut",
         "type": "object"
       },
       "Video": {
@@ -3841,6 +4788,273 @@
             }
           },
           {
+            "description": "Case-insensitive search across title, summary, themes, country, language, category, format",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Case-insensitive search across title, summary, themes, country, language, category, format",
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "theme",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Theme"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lifecycle",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "emerging",
+                      "developing",
+                      "established",
+                      "cooling",
+                      "insufficient_evidence"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lifecycle"
+            }
+          },
+          {
+            "in": "query",
+            "name": "momentum",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "not_enough_data",
+                      "observed_delta"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Momentum"
+            }
+          },
+          {
+            "in": "query",
+            "name": "freshness",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "fresh",
+                      "recent",
+                      "established",
+                      "unknown"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Freshness"
+            }
+          },
+          {
+            "in": "query",
+            "name": "competition",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "low",
+                      "moderate",
+                      "high"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Competition"
+            }
+          },
+          {
+            "in": "query",
+            "name": "evidence_confidence",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "low",
+                      "medium",
+                      "high"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Evidence Confidence"
+            }
+          },
+          {
+            "in": "query",
+            "name": "evidence_label",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "strong_historical_evidence",
+                      "moderate_historical_evidence",
+                      "limited_historical_evidence",
+                      "insufficient_evidence"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Evidence Label"
+            }
+          },
+          {
+            "in": "query",
+            "name": "production_difficulty",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "lower",
+                      "moderate",
+                      "higher",
+                      "unknown"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Production Difficulty"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "evidence_and_recency",
+              "enum": [
+                "evidence_and_recency",
+                "newest",
+                "confidence_then_items",
+                "freshness_then_items",
+                "momentum_coverage"
+              ],
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 50,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Page Size"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_observations",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Observations",
+              "type": "boolean"
+            }
+          },
+          {
             "in": "query",
             "name": "platform",
             "required": false,
@@ -3909,6 +5123,500 @@
           }
         },
         "summary": "Groups of AI content in the corpus, with evidence and an original creative brief for each.",
+        "tags": [
+          "ai-intelligence"
+        ]
+      }
+    },
+    "/api/v1/ai/opportunities/facets": {
+      "get": {
+        "operationId": "ai_opportunity_facets_api_v1_ai_opportunities_facets_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "basis",
+            "required": false,
+            "schema": {
+              "default": "creator",
+              "enum": [
+                "creator",
+                "discovery"
+              ],
+              "title": "Basis",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "default": "30d",
+              "pattern": "^(all|[1-9][0-9]{0,3}[hd])$",
+              "title": "Period",
+              "type": "string"
+            }
+          },
+          {
+            "description": "AI statuses; default CONFIRMED_AI and LIKELY_AI",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "CONFIRMED_AI",
+                      "LIKELY_AI",
+                      "POSSIBLY_AI",
+                      "NOT_AI",
+                      "UNKNOWN"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "AI statuses; default CONFIRMED_AI and LIKELY_AI",
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "AI_MUSIC_VIDEO",
+                      "AI_MUSIC_AUDIO",
+                      "AI_VIDEO_WITH_MUSIC",
+                      "AI_NORMAL_VIDEO",
+                      "NORMAL_NON_AI",
+                      "UNKNOWN"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "short_form",
+                      "long_form",
+                      "live",
+                      "unknown"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Format"
+            }
+          },
+          {
+            "in": "query",
+            "name": "creator_country",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Creator Country"
+            }
+          },
+          {
+            "in": "query",
+            "name": "discovery_country",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Discovery Country"
+            }
+          },
+          {
+            "in": "query",
+            "name": "language",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Language"
+            }
+          },
+          {
+            "description": "AI music only: VOCAL, INSTRUMENTAL or UNKNOWN",
+            "in": "query",
+            "name": "vocal",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "VOCAL",
+                      "INSTRUMENTAL",
+                      "UNKNOWN"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "AI music only: VOCAL, INSTRUMENTAL or UNKNOWN",
+              "title": "Vocal"
+            }
+          },
+          {
+            "description": "AI music only; UNSPECIFIED = a music item with no style evidence",
+            "in": "query",
+            "name": "music_style",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "DEVOTIONAL",
+                      "ROMANTIC_EMOTIONAL",
+                      "CINEMATIC",
+                      "BACKGROUND_AMBIENT",
+                      "UNSPECIFIED"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "AI music only; UNSPECIFIED = a music item with no style evidence",
+              "title": "Music Style"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_items",
+            "required": false,
+            "schema": {
+              "default": 3,
+              "maximum": 50,
+              "minimum": 2,
+              "title": "Min Items",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_observations",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Observations",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "platform",
+            "required": false,
+            "schema": {
+              "default": "youtube",
+              "enum": [
+                "youtube",
+                "instagram",
+                "tiktok"
+              ],
+              "title": "Platform",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AIOpportunityFacetsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid or unsupported request"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The provider answered with something unusable"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The provider is unavailable"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The provider timed out"
+          }
+        },
+        "summary": "Summary counts and available filter values for Opportunity Radar.",
+        "tags": [
+          "ai-intelligence"
+        ]
+      }
+    },
+    "/api/v1/ai/opportunities/{opportunity_key}": {
+      "get": {
+        "operationId": "ai_opportunity_detail_api_v1_ai_opportunities__opportunity_key__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "opportunity_key",
+            "required": true,
+            "schema": {
+              "title": "Opportunity Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "basis",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "creator",
+                    "discovery"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Basis"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "default": "30d",
+              "pattern": "^(all|[1-9][0-9]{0,3}[hd])$",
+              "title": "Period",
+              "type": "string"
+            }
+          },
+          {
+            "description": "AI statuses; default CONFIRMED_AI and LIKELY_AI",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "CONFIRMED_AI",
+                      "LIKELY_AI",
+                      "POSSIBLY_AI",
+                      "NOT_AI",
+                      "UNKNOWN"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "AI statuses; default CONFIRMED_AI and LIKELY_AI",
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_items",
+            "required": false,
+            "schema": {
+              "default": 3,
+              "maximum": 50,
+              "minimum": 2,
+              "title": "Min Items",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_observations",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Observations",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "platform",
+            "required": false,
+            "schema": {
+              "default": "youtube",
+              "enum": [
+                "youtube",
+                "instagram",
+                "tiktok"
+              ],
+              "title": "Platform",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AIOpportunityDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unknown opportunity"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid or unsupported request"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The provider answered with something unusable"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The provider is unavailable"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The provider timed out"
+          }
+        },
+        "summary": "Full detail for one opportunity group, with optional per-item observation previews.",
         "tags": [
           "ai-intelligence"
         ]

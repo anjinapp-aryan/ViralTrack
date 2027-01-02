@@ -72,6 +72,7 @@ export const AUDIENCE_UNAVAILABLE =
 /** Opportunity assessment levels (docs/ai-intelligence/OPPORTUNITY_ASSESSMENT.md). */
 export const LEVEL_TEXT: Record<string, string> = {
   not_enough_data: 'Not enough data',
+  observed_delta: 'Observed delta',
   fresh: 'Fresh',
   recent: 'Recent',
   established: 'Established',
@@ -81,6 +82,58 @@ export const LEVEL_TEXT: Record<string, string> = {
   medium: 'Medium',
   high: 'High',
   owner_assessment_required: 'Your call',
+}
+
+export const LIFECYCLE_LABEL: Record<string, string> = {
+  emerging: 'Emerging',
+  developing: 'Developing',
+  established: 'Established',
+  cooling: 'Cooling',
+  insufficient_evidence: 'Insufficient evidence',
+}
+
+export const HISTORICAL_EVIDENCE_LABEL: Record<string, string> = {
+  strong_historical_evidence: 'Strong history',
+  moderate_historical_evidence: 'Moderate history',
+  limited_historical_evidence: 'Limited history',
+  insufficient_evidence: 'Insufficient history',
+}
+
+export const OPPORTUNITY_SORT_LABEL: Record<string, string> = {
+  evidence_and_recency: 'Evidence & recency',
+  newest: 'Newest published',
+  confidence_then_items: 'Confidence, then items',
+  freshness_then_items: 'Freshness, then items',
+  momentum_coverage: 'Observation coverage',
+}
+
+export const DIFFICULTY_LABEL: Record<string, string> = {
+  lower: 'Lower',
+  moderate: 'Moderate',
+  higher: 'Higher',
+  unknown: 'Unknown',
+}
+
+export const THEME_STRENGTH_LABEL: Record<string, string> = {
+  strong: 'Strong',
+  moderate: 'Moderate',
+  weak: 'Weak',
+}
+
+export const OBS_SOURCE_STATUS_LABEL: Record<string, string> = {
+  not_requested: 'Not requested',
+  unavailable: 'Unavailable',
+  partial: 'Partial coverage',
+  available: 'Available',
+}
+
+export const OBS_POINT_STATUS_LABEL: Record<string, string> = {
+  observed: 'Observed',
+  missing_metric: 'Missing metric',
+  unknown_zero_ambiguity: 'Zero ambiguity',
+  ambiguous_timestamp: 'Ambiguous timestamp',
+  expired: 'Expired',
+  unavailable: 'Unavailable',
 }
 
 export const CONFIDENCE_LABEL: Record<string, string> = {
@@ -132,4 +185,17 @@ export function countOf(
 
 export function label(map: Record<string, string>, key: string): string {
   return map[key] ?? key
+}
+
+/** Allows only http: and https: URLs for external links. */
+export function safeExternalUrl(url: string | null | undefined): string | null {
+  if (!url) return null
+  try {
+    const parsed = new URL(url)
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+      ? parsed.href
+      : null
+  } catch {
+    return null
+  }
 }

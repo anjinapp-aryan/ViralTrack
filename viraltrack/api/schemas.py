@@ -404,16 +404,50 @@ class CreativeBrief(_Strict):
     music_direction: str | None
     visual_direction: str
     platform_recommendations: list[str]
-    production_difficulty: Literal["lower", "moderate", "higher", "unknown"]
+    production_difficulty: DifficultyName
     tool_requirements: list[str]
     rights_checklist: list[str]
     generated_by: Literal["template"]
     note: str
 
 
+MomentumStatusName = Literal["not_enough_data", "observed_delta"]
+LifecycleStageName = Literal[
+    "emerging", "developing", "established", "cooling", "insufficient_evidence"
+]
+HistoricalEvidenceLabelName = Literal[
+    "strong_historical_evidence",
+    "moderate_historical_evidence",
+    "limited_historical_evidence",
+    "insufficient_evidence",
+]
+OpportunitySortName = Literal[
+    "evidence_and_recency",
+    "newest",
+    "confidence_then_items",
+    "freshness_then_items",
+    "momentum_coverage",
+]
+DifficultyName = Literal["lower", "moderate", "higher", "unknown"]
+ThemeStrengthName = Literal["strong", "moderate", "weak"]
+ThemeKindName = Literal["word", "phrase", "tag"]
+ObservationSourceStatusName = Literal["not_requested", "unavailable", "partial", "available"]
+
+
 class MomentumOut(_Strict):
-    level: Literal["not_enough_data"]
+    level: MomentumStatusName
     reason: str
+    method_version: str = "momentum-rules/0.1.0"
+    evidence_label: HistoricalEvidenceLabelName = "insufficient_evidence"
+    eligible_items: int = 0
+    total_items: int = 0
+    coverage_ratio: float = 0.0
+    median_views_delta: float | None = None
+    median_views_per_day: float | None = None
+    median_span_hours: float | None = None
+    negative_delta_count: int = 0
+    age_buckets: dict[str, int] = Field(default_factory=dict)
+    caveats: list[str] = Field(default_factory=list)
 
 
 class FreshnessOut(_Strict):
@@ -421,6 +455,11 @@ class FreshnessOut(_Strict):
     earliest_published_at: datetime | None
     newest_published_at: datetime | None
     reason: str
+    median_age_days: float | None = None
+    recent_share: float | None = None
+    dated_items: int = 0
+    undated_items: int = 0
+    total_items: int = 0
 
 
 class CompetitionOut(_Strict):
@@ -429,6 +468,9 @@ class CompetitionOut(_Strict):
     distinct_creators: int
     similar_items: int = Field(description="examined items with the same category and format")
     reason: str
+    creator_concentration: float = 0.0
+    max_creator_share: float = 0.0
+    corpus_limit_reached: bool = False
 
 
 class EvidenceConfidenceOut(_Strict):
@@ -437,14 +479,22 @@ class EvidenceConfidenceOut(_Strict):
     strong_ai_evidence: int
     distinct_creators: int
     factors: list[str]
+    strong_evidence_ratio: float = 0.0
+    missing_signals_count: int = 0
+    unknown_country_count: int = 0
+    unknown_language_count: int = 0
+    undated_count: int = 0
+    completeness_ratio: float = 0.0
+    classifier_version: str = ""
 
 
 class ReproducibilityOut(_Strict):
     level: Literal["owner_assessment_required"]
-    production_difficulty: Literal["lower", "moderate", "higher", "unknown"]
+    production_difficulty: DifficultyName
     difficulty_basis: str
     tool_requirements: list[str]
     reason: str
+    originality_requirements: list[str] = Field(default_factory=list)
 
 
 class Assessment(_Strict):
@@ -459,6 +509,86 @@ class Assessment(_Strict):
     note: str
 
 
+class ThemeDetailOut(_Strict):
+    term: str
+    items: int
+    share: float
+    strength: ThemeStrengthName
+    kind: ThemeKindName
+    sources: list[str]
+
+
+class LifecycleOut(_Strict):
+    stage: LifecycleStageName
+    reason: str
+    method_version: str
+    signals_used: list[str]
+    limitations: list[str]
+
+
+class DateRangeOut(_Strict):
+    earliest_published_at: datetime | None
+    newest_published_at: datetime | None
+    dated_items: int
+    undated_items: int
+
+
+class MusicProfileSummaryOut(_Strict):
+    vocal_counts: dict[str, int]
+    style_counts: dict[str, int]
+    profiled_items: int
+
+
+class ObservationCoverageOut(_Strict):
+    requested_items: int
+    series_available: int
+    eligible_items: int
+    missing_items: int
+    failed_items: int
+    truncated_items: int
+    historical_evidence_label: HistoricalEvidenceLabelName
+    source_status: ObservationSourceStatusName
+
+
+class OpportunityExplanationOut(_Strict):
+    why_opportunity: str
+    supporting_evidence_summary: str
+    unknowns_and_limitations: list[str]
+    original_creative_directions: list[str]
+
+
+class RadarSummaryOut(_Strict):
+    total_opportunities: int
+    total_supporting_items: int
+    distinct_evidence_items: int
+    distinct_creators: int
+    by_lifecycle: list[Count]
+    by_category: list[Count]
+    by_format: list[Count]
+    by_country: list[Count]
+    by_language: list[Count]
+    by_evidence_confidence: list[Count]
+    by_freshness: list[Count]
+    by_competition: list[Count]
+    by_historical_evidence: list[Count]
+    top_themes: list[Count]
+
+
+class RadarFacetsOut(_Strict):
+    lifecycles: list[str]
+    categories: list[str]
+    formats: list[str]
+    countries: list[str]
+    languages: list[str]
+    themes: list[str]
+    momentum_levels: list[str]
+    freshness_levels: list[str]
+    competition_levels: list[str]
+    confidence_levels: list[str]
+    evidence_labels: list[str]
+    production_difficulties: list[str]
+
+
 class Opportunity(_Strict):
     key: str
     category: CategoryName
@@ -466,13 +596,21 @@ class Opportunity(_Strict):
     language_code: str | None
     country: str | None
     country_basis: Literal["creator", "discovery"]
-    item_count: int = Field(description="collected items that support it; the only ordering input")
+    item_count: int = Field(description="collected items that support it; the default ordering input")
     newest_published_at: datetime | None
     themes: list[Theme]
     summary: str
     evidence: list[EvidenceItem]
     assessment: Assessment
     brief: CreativeBrief
+    title: str = ""
+    lifecycle: LifecycleOut | None = None
+    theme_details: list[ThemeDetailOut] = Field(default_factory=list)
+    music_profile_summary: MusicProfileSummaryOut | None = None
+    date_range: DateRangeOut | None = None
+    observation_coverage: ObservationCoverageOut | None = None
+    explanation: OpportunityExplanationOut | None = None
+    ranking_reason: str = ""
 
 
 class AIOpportunities(_Strict):
@@ -480,6 +618,43 @@ class AIOpportunities(_Strict):
     basis: Literal["creator", "discovery"]
     min_items: int
     data: list[Opportunity]
+    sort: OpportunitySortName = "evidence_and_recency"
+    page: int = 1
+    page_size: int = 20
+    returned: int = 0
+    total: int = 0
+    has_more: bool = False
+    summary: RadarSummaryOut | None = None
+    facets: RadarFacetsOut | None = None
+
+
+class AIOpportunityFacetsResponse(_Strict):
+    meta: CorpusMeta
+    basis: Literal["creator", "discovery"]
+    min_items: int
+    summary: RadarSummaryOut
+    facets: RadarFacetsOut
+
+
+class AIOpportunityObservationPreview(_Strict):
+    content_id: str
+    momentum_status: MomentumStatusName
+    reason: str
+    observation_count: int
+    span_hours: float | None
+    views_delta: int | None
+    views_per_day: float | None
+    negative_delta_detected: bool
+    age_bucket: str
+
+
+class AIOpportunityDetail(_Strict):
+    meta: CorpusMeta
+    basis: Literal["creator", "discovery"]
+    min_items: int
+    data: Opportunity
+    observation_previews: list[AIOpportunityObservationPreview] = Field(default_factory=list)
+    observation_notes: list[str] = Field(default_factory=list)
 
 
 # ---- Historical observations (read-only, raw permitted metrics only) ----
@@ -493,7 +668,6 @@ ObservationStatusName = Literal[
     "unavailable",
 ]
 TimestampSemanticsName = Literal["provider_write_batch_utc", "provider_read_utc", "unknown"]
-MomentumStatusName = Literal["not_enough_data", "observed_delta"]
 RegularityName = Literal["single_pair", "regular", "irregular"]
 
 
