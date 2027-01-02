@@ -7,7 +7,7 @@ can never be mistaken for an empty result.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -16,10 +16,12 @@ from viraltrack.domain import (
     ContentPage,
     Creator,
     Metric,
+    ObservationSeries,
     Platform,
     PlatformCapabilities,
     UnsupportedCapability,
 )
+from viraltrack.intelligence.taxonomy import ContentSignals
 
 
 @dataclass(frozen=True)
@@ -88,6 +90,22 @@ class IngestionResult:
     applied_since: datetime | None = None
 
 
+@dataclass(frozen=True)
+class ObservationBatchResult:
+    """Result of a batch raw-metric observation read across multiple content items.
+
+    Preserves requested identity and per-video outcomes without corrupting sibling
+    results when individual items are missing or fail. Error codes in `failed` are
+    sanitized ViralTrack codes only (never raw upstream error bodies).
+    """
+    series: dict[str, ObservationSeries]
+    missing: tuple[str, ...] = ()
+    failed: dict[str, str] = field(default_factory=dict)
+    truncated: tuple[str, ...] = ()
+    published_at: dict[str, datetime | None] = field(default_factory=dict)
+    notes: tuple[str, ...] = ()
+
+
 class PlatformProvider(ABC):
     provider_id: str
     platform: Platform
@@ -114,12 +132,38 @@ class PlatformProvider(ABC):
     def get_creator_history(self, creator_id: str) -> list[CreatorSnapshot]:
         self._unsupported(Capability.CREATOR_HISTORY)
 
+    def get_content_observations(self, content_id: str, *, metric: str = "views",
+                                 window_days: int = 30, limit: int = 100) -> ObservationSeries:
+        """Stored raw metric snapshots for one content item. Read-only; never calls the platform."""
+        self._unsupported(Capability.CONTENT_HISTORY)
+
+    def get_content_observations_batch(
+        self,
+        content_ids: Sequence[str],
+        *,
+        metric: str = "views",
+        window_days: int = 30,
+        limit_per_video: int = 100,
+        now: datetime | None = None,
+    ) -> ObservationBatchResult:
+        """Stored raw metric snapshots for multiple content items. Read-only; zero quota."""
+        self._unsupported(Capability.CONTENT_HISTORY)
+
     def get_creator_content(self, creator_id: str, period: str = "all", limit: int = 24) -> ContentPage:
         """One creator's collected items, newest first (by publication time, applied by ViralTrack)."""
         self._unsupported(Capability.CREATOR_CONTENT)
 
     def get_trending_content(self, region: str | None = None) -> ContentPage:
         self._unsupported(Capability.GLOBAL_TRENDING)
+
+    def get_content_signals(self, content_ids: list[str]) -> dict[str, ContentSignals]:
+        """Stored classification metadata per item (tags, the platform's synthetic-content disclosure,
+        declared creator country, broadcast status). Read-only; never fetches from the platform."""
+        self._unsupported(Capability.CONTENT_SIGNALS)
+
+    def discovery_markets(self) -> dict[str, tuple[str, ...]]:
+        """Item id -> markets (ISO country codes) of the regional collections that found it."""
+        self._unsupported(Capability.DISCOVERY_MARKETS)
 
     # ingestion: internal-only, may spend platform quota --------------------
     def collect_creator(self, creator_ref: str, max_items: int | None = None) -> IngestionResult:

@@ -16,6 +16,7 @@ class Capability(str, Enum):
     GET_CONTENT = "get_content"                # one item by id
     GET_CREATOR = "get_creator"
     CREATOR_HISTORY = "creator_history"        # stored snapshots of creator metrics
+    CONTENT_HISTORY = "content_history"        # stored raw metric snapshots of a content item
     CREATOR_CONTENT = "creator_content"        # one creator's collected items, newest first
     GLOBAL_TRENDING = "global_trending"        # platform-wide "trending now" feed
     SHORT_FORM = "short_form"                  # Shorts / Reels classification
@@ -23,6 +24,8 @@ class Capability(str, Enum):
     HASHTAGS = "hashtags"
     AUDIO = "audio"                            # trending sounds / audio
     DERIVED_VELOCITY = "derived_velocity"      # views-per-hour etc. computed from snapshots
+    CONTENT_SIGNALS = "content_signals"        # stored metadata used to classify content (tags, disclosure)
+    DISCOVERY_MARKETS = "discovery_markets"    # which regional collection found an item
     # Ingestion: ask the provider's backend to collect through the official API.
     # Internal-only operations; they may spend platform quota.
     COLLECT_CREATOR = "collect_creator"        # one creator's uploads

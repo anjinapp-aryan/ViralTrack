@@ -146,3 +146,106 @@ class ContentPage:
     notes: tuple[str, ...] = field(default_factory=tuple)
     # None: the provider reported no funnel (unknown). (): it reported an empty one. Never inferred.
     funnel: tuple[FunnelStage, ...] | None = None
+
+
+class ObservationStatus(str, Enum):
+    """Data-quality state of one historical raw-metric observation."""
+    OBSERVED = "observed"
+    MISSING_METRIC = "missing_metric"
+    UNKNOWN_ZERO_AMBIGUITY = "unknown_zero_ambiguity"
+    AMBIGUOUS_TIMESTAMP = "ambiguous_timestamp"
+    EXPIRED = "expired"
+    UNAVAILABLE = "unavailable"
+
+
+class TimestampSemantics(str, Enum):
+    """What an observation's timestamp actually represents."""
+    PROVIDER_WRITE_BATCH_UTC = "provider_write_batch_utc"
+    PROVIDER_READ_UTC = "provider_read_utc"
+    UNKNOWN = "unknown"
+
+
+def _utc_aware(value: datetime | None, field_name: str) -> datetime | None:
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        raise ValueError(f"{field_name} must be timezone-aware (UTC)")
+    return value.astimezone(timezone.utc)
+
+
+@dataclass(frozen=True)
+class ObservationPoint:
+    """One timestamped observation of a single permitted raw metric.
+
+    Raw-only, platform-neutral, and fail-closed: missing values stay `None`, naive timestamps
+    are refused, and restricted/derived metrics cannot enter this model.
+    """
+    platform: Platform
+    content_id: str
+    metric_name: str
+    value: int | None
+    observed_at: datetime | None
+    timestamp_semantics: TimestampSemantics
+    source: str
+    adapter: str
+    origin: DataOrigin
+    kind: MetricKind
+    exposure: Exposure
+    status: ObservationStatus
+    retention_expires_at: datetime | None
+    note: str | None = None
+
+    def __post_init__(self):
+        if not isinstance(self.content_id, str) or not self.content_id.strip():
+            raise ValueError("content_id must be a non-empty string")
+        if not isinstance(self.metric_name, str) or not self.metric_name.strip():
+            raise ValueError("metric_name must be a non-empty string")
+        if self.kind is not MetricKind.RAW:
+            raise ValueError(f"observation metric {self.metric_name!r} must be RAW, got {self.kind.value}")
+        if self.exposure is not Exposure.ALLOWED:
+            raise ValueError(f"observation metric {self.metric_name!r} is {self.exposure.value}; "
+                             "it cannot enter ObservationPoint")
+        if self.value is not None:
+            if isinstance(self.value, bool) or not isinstance(self.value, int) or self.value < 0:
+                raise ValueError("observation value must be a non-negative integer or None")
+        observed = _utc_aware(self.observed_at, "observed_at")
+        expires = _utc_aware(self.retention_expires_at, "retention_expires_at")
+        if observed is not None and expires is not None and expires < observed:
+            raise ValueError("retention_expires_at cannot precede observed_at")
+        if self.status is ObservationStatus.OBSERVED:
+            if observed is None:
+                raise ValueError("OBSERVED point must carry a valid UTC observed_at")
+            if self.value is None:
+                raise ValueError("OBSERVED point cannot have value=None (use MISSING_METRIC)")
+        if self.status is ObservationStatus.MISSING_METRIC and self.value is not None:
+            raise ValueError("MISSING_METRIC point must have value=None")
+        object.__setattr__(self, "observed_at", observed)
+        object.__setattr__(self, "retention_expires_at", expires)
+
+
+@dataclass(frozen=True)
+class ObservationSeries:
+    """Ordered or unordered raw observations for a single content item and metric."""
+    platform: Platform
+    content_id: str
+    metric_name: str
+    origin: DataOrigin
+    timestamp_semantics: TimestampSemantics
+    retention_window_days: int
+    points: tuple[ObservationPoint, ...] = ()
+    notes: tuple[str, ...] = ()
+
+    def __post_init__(self):
+        if (isinstance(self.retention_window_days, bool)
+                or not isinstance(self.retention_window_days, int)
+                or self.retention_window_days < 1):
+            raise ValueError("retention_window_days must be a positive integer")
+        for p in self.points:
+            if p.platform is not self.platform:
+                raise ValueError(f"point platform {p.platform.value} differs from {self.platform.value}")
+            if p.content_id != self.content_id:
+                raise ValueError(f"point content_id {p.content_id!r} differs from {self.content_id!r}")
+            if p.metric_name != self.metric_name:
+                raise ValueError(f"point metric {p.metric_name!r} differs from {self.metric_name!r}")
+            if p.origin is not self.origin:
+                raise ValueError(f"point origin {p.origin.value} differs from {self.origin.value}")

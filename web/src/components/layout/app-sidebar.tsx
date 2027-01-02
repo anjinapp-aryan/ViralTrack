@@ -27,7 +27,7 @@ export function AppSidebar() {
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton size='lg' asChild>
-                <Link to='/' onClick={() => setOpenMobile(false)}>
+                <Link to='/ai' onClick={() => setOpenMobile(false)}>
                   <span className='grid size-8 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-cyan-500 via-teal-500 to-violet-500 text-white shadow-sm'>
                     <Logo className='size-5' />
                   </span>

@@ -16,6 +16,7 @@ import uuid
 from collections.abc import Callable
 from contextlib import asynccontextmanager
 from dataclasses import replace
+from datetime import datetime, timezone
 from typing import Literal
 
 from fastapi import FastAPI, Path, Query, Request
@@ -25,7 +26,7 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from viraltrack.api import guard, schemas, serialize
+from viraltrack.api import ai, guard, schemas, serialize
 from viraltrack.api.settings import ApiSettings, load_api_settings
 from viraltrack.config import Settings, load_settings
 from viraltrack.domain import (
@@ -40,11 +41,16 @@ from viraltrack.domain import (
     RestrictedMetric,
     UnsupportedCapability,
 )
+from viraltrack.intelligence import momentum as momentum_rules
 from viraltrack.providers.base import DiscoveryQuery, PlatformProvider, SearchQuery
 from viraltrack.providers.registry import build_providers
 from viraltrack.providers.youtube.mapping import ORIGINS
 from viraltrack.providers.youtube.metric_policy import RULES
-from viraltrack.providers.youtube.provider import CREATOR_CONTENT_WINDOW, MAX_CREATOR_FOLLOWERS
+from viraltrack.providers.youtube.provider import (
+    CREATOR_CONTENT_WINDOW,
+    MAX_CREATOR_FOLLOWERS,
+    OBSERVATIONS_MAX_LIMIT,
+)
 
 API_VERSION = "1.0.0"
 PAGE_SIZE_MAX = 100
@@ -91,6 +97,8 @@ PUBLIC_CAPABILITIES = {
     Capability.SEARCH_CONTENT: "Text search in the collected corpus",
     Capability.GET_CREATOR: "Creators already collected",
     Capability.CREATOR_CONTENT: "A creator's newest collected videos (title, date and views only)",
+    Capability.CONTENT_HISTORY: "Raw timestamped view snapshots for one video (batch DB-write UTC; "
+    "30-day default retention)",
     Capability.SHORT_FORM: "Duration filter (at most 180 seconds); not the platform's Shorts classification",
     Capability.ENGAGEMENT_METRICS: "Likes and comments where the platform reports them",
     Capability.GLOBAL_TRENDING: "A platform-wide trending feed",
@@ -142,6 +150,7 @@ def create_app(
     api_settings: ApiSettings | None = None,
     providers: dict[Platform, PlatformProvider] | None = None,
     db_check: Callable[[], bool] | None = None,
+    clock: Callable[[], datetime] | None = None,
 ) -> FastAPI:
     settings = settings or load_settings()
     api_settings = api_settings or load_api_settings(environment=settings.environment)
@@ -149,6 +158,7 @@ def create_app(
     providers = build_providers(settings) if owned else providers
     origin = ORIGINS[settings.youtube.data_origin]
     db_check = db_check or _database_check(settings)
+    app_clock = clock or (lambda: datetime.now(timezone.utc))
 
     @asynccontextmanager
     async def lifespan(_app):
@@ -576,6 +586,102 @@ def create_app(
         result = replace(result, notes=(CREATOR_VIDEOS_NOTE, *result.notes))
         return video_page(result, page, page_size, window, fetched, "published_at", CREATOR_CONTENT_WINDOW)
 
+
+    # ---- historical observations (read-only, raw permitted metrics only) ----
+
+    @app.get(
+        "/api/v1/content/{content_id}/observations",
+        response_model=schemas.Item[schemas.ObservationSeriesOut],
+        tags=["content"],
+        responses={**ERRORS, 404: {**_ERROR, "description": "Unknown content item"}},
+        summary="Raw timestamped view observations and transparent delta for one video.",
+    )
+    def content_observations(
+        content_id: str = Path(..., pattern=r"^[A-Za-z0-9_-]{1,64}$"),
+        platform: schemas.PlatformName = Query("youtube"),
+        metric: Literal["views"] = Query("views", description="permitted raw metric (views only in v1)"),
+        window: int = Query(
+            30,
+            ge=1,
+            le=1095,
+            description="lookback window in days (capped to the active retention window: 30 by default)",
+        ),
+        limit: int = Query(100, ge=1, le=OBSERVATIONS_MAX_LIMIT),
+    ):
+        provider = provider_for(platform)
+        raw_now = app_clock()
+        if raw_now.tzinfo is None:
+            raise ValueError("clock must return a timezone-aware datetime")
+        eval_now = raw_now.astimezone(timezone.utc)
+        if hasattr(provider, "get_content_observations_with_meta"):
+            series, published_at = provider.get_content_observations_with_meta(
+                content_id, metric=metric, window_days=window, limit=None, now=eval_now
+            )
+        else:
+            series = provider.get_content_observations(
+                content_id, metric=metric, window_days=window, limit=limit
+            )
+            published_at = None
+        cleaned = momentum_rules.clean_observations(
+            series.points,
+            now=eval_now,
+            retention_window_days=series.retention_window_days,
+            expected_origin=series.origin,
+        )
+        m = momentum_rules.compute_momentum_from_cleaned(
+            cleaned,
+            now=eval_now,
+            published_at=published_at,
+        )
+        # Apply `limit` AFTER cleaning so invalid/missing/expired/duplicate points cannot displace valid ones.
+        returned_points = cleaned.points
+        extra_notes: list[str] = []
+        if len(returned_points) > limit:
+            returned_points = returned_points[-limit:]
+            extra_notes.append(f"trimmed to the {limit} most recent valid observations")
+        # Preserve original notes + momentum caveats without duplicates.
+        combined_notes = list(dict.fromkeys([*series.notes, *m.caveats, *extra_notes]))
+        out = schemas.ObservationSeriesOut(
+            content_id=series.content_id,
+            platform=series.platform.value,
+            data_origin=series.origin.value,
+            demo=serialize.is_demo(series.origin),
+            metric=metric,
+            timestamp_semantics=series.timestamp_semantics.value,
+            retention_window_days=series.retention_window_days,
+            observations=[
+                schemas.ObservationPointOut(
+                    observed_at=p.observed_at,
+                    value=p.value,
+                    status=p.status.value,
+                    source=p.source,
+                    retention_expires_at=p.retention_expires_at,
+                    note=p.note,
+                )
+                for p in returned_points
+            ],
+            duplicates_collapsed=cleaned.counts.duplicates_collapsed,
+            conflicting_duplicates_excluded=cleaned.counts.conflicting_duplicates_excluded,
+            missing_metric_excluded=cleaned.counts.missing_metric_excluded,
+            expired_excluded=cleaned.counts.expired_excluded,
+            ambiguous_timestamps_excluded=cleaned.counts.ambiguous_timestamps_excluded,
+            definition_break_dropped=cleaned.counts.definition_break_dropped,
+            momentum_status=m.status.value,
+            momentum_method_version=m.method_version,
+            momentum_reason=m.reason,
+            views_delta=m.views_delta,
+            views_per_day=m.views_per_day,
+            span_hours=m.span_hours,
+            negative_delta_detected=m.negative_delta_detected,
+            regularity=m.regularity,
+            age_bucket=m.age_bucket,
+            notes=combined_notes,
+        )
+        return schemas.Item[schemas.ObservationSeriesOut](data=out)
+
+    # ---- AI content intelligence ----
+
+    ai.install(app, provider_for, origin, ERRORS, clock=app_clock)
     return app
 
 

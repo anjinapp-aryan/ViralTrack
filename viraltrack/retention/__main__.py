@@ -2,8 +2,10 @@
 
 Report (default) or enforce the retention policy on the niche-finder database
 named by DATABASE_URL / DATABASE_SCHEMA (any PostgreSQL provider, see
-docs/architecture/DATABASE_CONFIGURATION.md). The docker-compose `retention` service runs it
-with --apply --loop, every VT_RETENTION_INTERVAL_SECONDS (default 3600). It uses exactly one connection.
+docs/architecture/DATABASE_CONFIGURATION.md). Omitting --apply is always
+report-only (rolls back), even if VT_RETENTION_APPLY=true is set. The
+docker-compose `retention` service runs it with --apply --loop, every
+VT_RETENTION_INTERVAL_SECONDS (default 3600). It uses exactly one connection.
 
 Exit codes: 0 done, 2 configuration error, 3 wrong schema, 4 database unreachable.
 """
@@ -34,9 +36,15 @@ def run_once(settings, apply: bool) -> int:
         print(f"database error: {exc}", file=sys.stderr)
         return 4
     try:
+        if not apply and settings.retention.apply:
+            msg = (
+                "warning: VT_RETENTION_APPLY=true is set, but --apply was omitted; "
+                "running report-only (transaction will roll back). Pass --apply to delete."
+            )
+            print(msg, file=sys.stderr)
+            logging.getLogger(__name__).warning(msg)
         prepare_transaction(conn, settings.database)
-        report = run(conn, settings.retention, schema=settings.database.schema,
-                     apply=apply or settings.retention.apply)
+        report = run(conn, settings.retention, schema=settings.database.schema, apply=apply)
     except SchemaNotFound as exc:
         print(f"retention error: {exc}", file=sys.stderr)
         return 3

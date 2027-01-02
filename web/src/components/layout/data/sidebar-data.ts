@@ -1,14 +1,20 @@
 import { Compass, Database, Users } from 'lucide-react'
+import { SECTIONS } from '@/features/ai/sections'
 import { type SidebarData } from '../types'
 
 /** Only pages that work are listed. Nothing here is a placeholder for a future feature. */
 export const sidebarData: SidebarData = {
   navGroups: [
     {
-      title: 'Explore',
+      title: 'AI Intelligence',
+      items: SECTIONS.map((s) => ({ title: s.title, url: s.to, icon: s.icon })),
+    },
+    {
+      title: 'Tracking',
       items: [
-        { title: 'Discover', url: '/', icon: Compass },
         { title: 'Creators', url: '/creators', icon: Users },
+        // the unclassified collection: every video, not only AI content
+        { title: 'Discover all videos', url: '/', icon: Compass },
       ],
     },
     {

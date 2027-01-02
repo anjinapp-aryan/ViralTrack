@@ -6,9 +6,15 @@ import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query'
 import {
   api,
   unwrap,
+  type AiContentParams,
+  type AiCountriesParams,
+  type AiOpportunitiesParams,
+  type AiSummaryParams,
+  type CreativePackageParams,
   type CreatorVideosParams,
   type CreatorsParams,
   type DiscoverParams,
+  type OpportunityDetailParams,
   type Readiness,
 } from './client'
 
@@ -93,5 +99,152 @@ export function useDiscover(params: DiscoverParams) {
       ),
     placeholderData: keepPreviousData,
     staleTime: 60 * 1000,
+  })
+}
+
+// ---- AI Content Intelligence: read-only GETs, classified by the API at request time ----
+
+export function useAiSummary(params: AiSummaryParams, enabled = true) {
+  return useQuery({
+    enabled,
+    queryKey: ['ai-summary', params],
+    queryFn: ({ signal }) =>
+      unwrap(
+        api.GET('/api/v1/ai/summary', { params: { query: params }, signal })
+      ),
+    placeholderData: keepPreviousData,
+    staleTime: 60 * 1000,
+  })
+}
+
+export function useAiContent(params: AiContentParams, enabled = true) {
+  return useQuery({
+    enabled,
+    queryKey: ['ai-content', params],
+    queryFn: ({ signal }) =>
+      unwrap(
+        api.GET('/api/v1/ai/content', { params: { query: params }, signal })
+      ),
+    placeholderData: keepPreviousData,
+    staleTime: 60 * 1000,
+  })
+}
+
+export function useAiCountries(params: AiCountriesParams, enabled = true) {
+  return useQuery({
+    enabled,
+    queryKey: ['ai-countries', params],
+    queryFn: ({ signal }) =>
+      unwrap(
+        api.GET('/api/v1/ai/countries', { params: { query: params }, signal })
+      ),
+    placeholderData: keepPreviousData,
+    staleTime: 60 * 1000,
+  })
+}
+
+export function useAiOpportunities(
+  params: AiOpportunitiesParams,
+  enabled = true
+) {
+  return useQuery({
+    enabled,
+    queryKey: ['ai-opportunities', params],
+    queryFn: ({ signal }) =>
+      unwrap(
+        api.GET('/api/v1/ai/opportunities', {
+          params: { query: params },
+          signal,
+        })
+      ),
+    placeholderData: keepPreviousData,
+    staleTime: 60 * 1000,
+  })
+}
+
+export function useAiOpportunityDetail(
+  key: string | null,
+  params?: Pick<
+    OpportunityDetailParams,
+    'basis' | 'period' | 'status' | 'min_items' | 'include_observations'
+  >
+) {
+  return useQuery({
+    enabled: key !== null && key.length > 0,
+    queryKey: ['ai-opportunity-detail', key, params],
+    queryFn: ({ signal }) =>
+      unwrap(
+        api.GET('/api/v1/ai/opportunities/{opportunity_key}', {
+          params: {
+            path: { opportunity_key: key as string },
+            query: { platform: 'youtube', ...params },
+          },
+          signal,
+        })
+      ),
+    staleTime: 60 * 1000,
+    retry: false,
+  })
+}
+
+export function useContentObservations(
+  contentId: string | null,
+  opts?: { window?: number; limit?: number; enabled?: boolean }
+) {
+  const enabled =
+    contentId !== null && contentId.length > 0 && opts?.enabled !== false
+  return useQuery({
+    enabled,
+    queryKey: ['content-observations', contentId, opts?.window, opts?.limit],
+    queryFn: ({ signal }) =>
+      unwrap(
+        api.GET('/api/v1/content/{content_id}/observations', {
+          params: {
+            path: { content_id: contentId as string },
+            query: {
+              platform: 'youtube',
+              metric: 'views',
+              ...(opts?.window !== undefined ? { window: opts.window } : {}),
+              ...(opts?.limit !== undefined ? { limit: opts.limit } : {}),
+            },
+          },
+          signal,
+        })
+      ),
+    staleTime: 60 * 1000,
+    retry: false,
+  })
+}
+
+export function useAiCreativePackage(
+  key: string | null,
+  params?: Pick<
+    CreativePackageParams,
+    | 'basis'
+    | 'period'
+    | 'status'
+    | 'min_items'
+    | 'include_observations'
+    | 'strategy_id'
+    | 'aspect_ratio'
+    | 'target_duration_seconds'
+  >,
+  enabled = true
+) {
+  return useQuery({
+    enabled: enabled && key !== null && key.length > 0,
+    queryKey: ['ai-creative-package', key, params],
+    queryFn: ({ signal }) =>
+      unwrap(
+        api.GET('/api/v1/ai/opportunities/{opportunity_key}/creative-package', {
+          params: {
+            path: { opportunity_key: key as string },
+            query: { platform: 'youtube', ...params },
+          },
+          signal,
+        })
+      ),
+    staleTime: 60 * 1000,
+    retry: false,
   })
 }

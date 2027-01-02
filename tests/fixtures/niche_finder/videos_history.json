@@ -1,0 +1,120 @@
+{
+  "videos": [
+    {
+      "videoId": "VTsynth0001",
+      "channelId": "UCVTsynth000000000000001",
+      "publishedAt": "2026-11-05T00:00:00Z",
+      "truncated": false,
+      "points": [
+        {
+          "capturedAt": "2026-11-12T12:00:00Z",
+          "timestampSemantics": "batch_write_utc",
+          "viewCount": 1000,
+          "likeCount": 0,
+          "commentCount": null
+        },
+        {
+          "capturedAt": "2026-11-13T12:00:00+00:00",
+          "timestampSemantics": "batch_write_utc",
+          "viewCount": 1500,
+          "likeCount": 0,
+          "commentCount": null
+        },
+        {
+          "capturedAt": "2026-11-14T12:00:00Z",
+          "timestampSemantics": "batch_write_utc",
+          "viewCount": 2200,
+          "likeCount": 0,
+          "commentCount": null
+        },
+        {
+          "capturedAt": "2026-11-15T12:00:00Z",
+          "timestampSemantics": "batch_write_utc",
+          "viewCount": 3000,
+          "likeCount": 0,
+          "commentCount": null
+        }
+      ]
+    },
+    {
+      "videoId": "VTsynth0002",
+      "channelId": "UCVTsynth000000000000002",
+      "publishedAt": null,
+      "truncated": false,
+      "points": [
+        {
+          "capturedAt": "2026-11-13T00:00:00Z",
+          "timestampSemantics": "batch_write_utc",
+          "viewCount": 400
+        },
+        {
+          "capturedAt": "2026-11-14T00:00:00Z",
+          "timestampSemantics": "batch_write_utc",
+          "viewCount": 900
+        }
+      ]
+    },
+    {
+      "videoId": "VTsynth0003",
+      "channelId": "UCVTsynth000000000000003",
+      "publishedAt": "2026-11-01T08:00:00Z",
+      "title": "Synthetic Sensitive Title",
+      "baselineMedianViews": 99999,
+      "expected": [
+        {
+          "ageHours": 24,
+          "views": 88888
+        }
+      ],
+      "marks": [
+        {
+          "ageHours": 12,
+          "kind": "title"
+        }
+      ],
+      "truncated": false,
+      "points": [
+        {
+          "capturedAt": "2026-11-14T17:30:00+05:30",
+          "timestampSemantics": "batch_write_utc",
+          "viewCount": 1200,
+          "likeCount": 45,
+          "commentCount": 7,
+          "baselineMedianViews": 77777
+        },
+        {
+          "capturedAt": "2026-11-13T12:00:00Z",
+          "timestampSemantics": "batch_write_utc",
+          "viewCount": null
+        },
+        {
+          "capturedAt": "2026-11-14T06:00:00Z",
+          "timestampSemantics": "batch_write_utc",
+          "viewCount": 0
+        }
+      ]
+    },
+    {
+      "videoId": "VTsynth0004",
+      "channelId": "UCVTsynth000000000000004",
+      "publishedAt": "2026-11-08T10:00:00Z",
+      "truncated": true,
+      "points": [
+        {
+          "capturedAt": "2026-11-14T12:00:00Z",
+          "timestampSemantics": "batch_write_utc",
+          "viewCount": 5000
+        },
+        {
+          "capturedAt": "2026-11-15T12:00:00Z",
+          "timestampSemantics": "batch_write_utc",
+          "viewCount": 5500
+        }
+      ]
+    }
+  ],
+  "missing": [
+    "VTsynth0005"
+  ],
+  "truncated": true
+}

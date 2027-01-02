@@ -120,7 +120,7 @@ redirected to the sandbox. npm lifecycle scripts were disabled except for an exp
 
 | Probe | Result |
 |---|---|
-| `https://www.youtube.com/oembed?url=…dQw4w9WgXcQ&format=json` | 200, with title, author and thumbnail |
+| `https://www.youtube.com/oembed?url=…[redacted-public-test-id]&format=json` | 200, with title, author and thumbnail |
 | `https://www.googleapis.com/youtube/v3/videos?chart=mostPopular` (no key) | 403 |
 | `https://www.youtube.com/feeds/videos.xml?channel_id=…` (two valid channels, with and without a browser UA) | **404** |
 | `https://www.tiktok.com`, `developers.tiktok.com`, `ads.tiktok.com` | Connection timeout (12 s) |

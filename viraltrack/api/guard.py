@@ -66,7 +66,21 @@ class PolicyViolation(RuntimeError):
 
 # Text written by the provider or the API about the data. Titles, names and other platform text are not
 # scanned: a video may legitimately be called "Going viral".
-_EXPLANATORY = frozenset({"notes", "note"})
+_EXPLANATORY = frozenset(
+    {
+        "notes",
+        "note",
+        "validation_note",
+        "evidence_retention_note",
+        "format_note",
+        "country_note",
+        "language_note",
+        "originality_note",
+        "rights_note",
+        "disclaimer",
+        "persistence_note",
+    }
+)
 
 
 def check(body, path: str = "$", explanatory: bool = False) -> None:

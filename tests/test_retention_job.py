@@ -178,3 +178,147 @@ def test_transcripts_after_approval_follow_their_video(pg_schema):
     run(conn, settings(VT_TRANSCRIPTS_APPROVED="true"), schema=s, now=NOW, apply=True)
     assert [r[0] for r in rows(conn, f"SELECT video_id FROM {s}.transcripts")] == ["fresh"]
     assert count(conn, f"SELECT count(*) FROM {s}.transcript_requests") == 1
+
+
+def test_invalid_dates_and_malformed_json_do_not_abort(pg_schema):
+    """Findings #1, #4, #5: invalid calendar dates, trailing garbage, and bad JSON return NULL."""
+    conn, s = pg_schema
+    with conn.cursor() as cur:
+        cur.execute("INSERT INTO videos (video_id, channel_id, title, updated_at, first_seen_at) "
+                    "VALUES ('bad1', 'UCa', 't', '2026-99-99', '2026-02-30T00:00:00Z'), "
+                    "('bad2', 'UCa', 't', '2026-11-03 garbage', NULL), "
+                    "('ok', 'UCa', 't', %s, %s)", (ago(1), ago(1)))
+        cur.execute("INSERT INTO channels (channel_id, title, updated_at) "
+                    "VALUES ('UCbad', 'x', '2026-99-99'), ('UCok', 'y', %s)", (ago(1),))
+        cur.execute("INSERT INTO chart_snapshots (captured_at, region, source) "
+                    "VALUES ('2026-99-99', 'US', 'mostPopular')")
+        cur.execute("INSERT INTO own_channels (user_id, channel_id, connected_at, last_synced_at) "
+                    "VALUES (1, 'UCownbad', '2026-99-99', '2026-02-30')")
+        cur.execute("INSERT INTO meta VALUES ('maturity_curve', '{not json'), "
+                    "('maturity_curve_check', '{\"checkedAt\": \"2026-99-99\"}')")
+        cur.execute("INSERT INTO events (kind, ref_id, payload, created_at) "
+                    "VALUES ('outlier', 'ok', '{}', '2026-99-99')")
+        cur.execute("INSERT INTO saved_items (kind, ref_id, folder, note, payload, created_at) "
+                    "VALUES ('video', 'ok', 'default', 'n', '{\"v\":1}', '2026-11-03 bad'), "
+                    "('video', 'ok', 'default', 'stripped', NULL, '2026-11-03 bad')")
+    conn.commit()
+    report = run(conn, settings(), schema=s, now=NOW, apply=True)
+    assert sorted(r[0] for r in rows(conn, f"SELECT video_id FROM {s}.videos")) == [
+        "bad1", "bad2", "ok"]
+    assert report.unknown_age["videos"] == 2
+    assert report.unknown_age["channels"] == 1
+    assert report.unknown_age["chart_snapshots"] == 1
+    assert report.unknown_age["own_channels"] == 1
+    assert report.unknown_age["meta.maturity_curve"] == 1
+    assert report.unknown_age["meta.maturity_curve_check"] == 1
+    assert report.unknown_age["events.rows"] == 1
+    # Only the row whose payload is still non-NULL is counted for saved_items.payload.
+    assert report.unknown_age["saved_items.payload"] == 1
+
+
+def test_offset_free_timestamps_are_parsed_in_utc(pg_schema):
+    """Finding #2: session timezone cannot shift offset-free ISO timestamps."""
+    conn, s = pg_schema
+    # Boundary: 30 days and 2 hours old in UTC; in UTC+05:30 it would appear 27.5 hours newer.
+    boundary = (NOW - timedelta(days=30, hours=2)).replace(tzinfo=None).isoformat()
+    with conn.cursor() as cur:
+        cur.execute("SET TIME ZONE INTERVAL '+05:30' HOUR TO MINUTE")
+        cur.execute("INSERT INTO videos (video_id, channel_id, title, updated_at, first_seen_at) "
+                    "VALUES ('edge', 'UCa', 't', %s, %s)", (boundary, boundary))
+        cur.execute("INSERT INTO channels (channel_id, title, updated_at) "
+                    "VALUES ('UCa', 'a', %s)", (ago(1),))
+    conn.commit()
+    run(conn, settings(), schema=s, now=NOW, apply=True)
+    assert rows(conn, f"SELECT video_id FROM {s}.videos") == []
+
+
+def test_coalesce_falls_back_past_unparseable_primary_clock(pg_schema):
+    """Finding #3: unparseable texts_refreshed_at falls back to valid first_seen_at/updated_at."""
+    conn, s = pg_schema
+    with conn.cursor() as cur:
+        cur.execute("INSERT INTO videos (video_id, channel_id, title, texts_refreshed_at, "
+                    "first_seen_at, updated_at) VALUES "
+                    "('fallback_old', 'UCa', 't', 'not-a-date', %s, %s), "
+                    "('fallback_fresh', 'UCa', 't', '2026-99-99', %s, %s)",
+                    (ago(40), ago(1), ago(2), ago(1)))
+        cur.execute("INSERT INTO channels (channel_id, title, first_seen_at, updated_at) "
+                    "VALUES ('UCfb', 'c', 'not-a-date', %s)", (ago(40),))
+        cur.execute("INSERT INTO own_channels (user_id, channel_id, connected_at, last_synced_at) "
+                    "VALUES (1, 'UCown', %s, 'not-a-date')", (ago(40),))
+    conn.commit()
+    report = run(conn, settings(), schema=s, now=NOW, apply=True)
+    assert [r[0] for r in rows(conn, f"SELECT video_id FROM {s}.videos")] == ["fallback_fresh"]
+    assert rows(conn, f"SELECT channel_id FROM {s}.channels") == []
+    assert rows(conn, f"SELECT channel_id FROM {s}.own_channels") == []
+    assert report.unknown_age["videos"] == 0
+    assert report.unknown_age["channels"] == 0
+    assert report.unknown_age["own_channels"] == 0
+
+
+def test_malformed_updated_at_with_valid_fallback_is_reported_and_preserved(pg_schema):
+    """Malformed updated_at with a valid recent fallback clock must not delete or hide silently."""
+    conn, s = pg_schema
+    with conn.cursor() as cur:
+        cur.execute("INSERT INTO videos (video_id, channel_id, title, texts_refreshed_at, "
+                    "first_seen_at, updated_at) VALUES "
+                    "('bad_upd_v', 'UCbad_upd', 't', %s, %s, 'not-a-date'), "
+                    "('bad_upd_v2', 'UCbad_upd', 't', %s, %s, '2026-99-99')",
+                    (ago(2), ago(10), ago(2), ago(10)))
+        cur.execute("INSERT INTO channels (channel_id, title, first_seen_at, updated_at) "
+                    "VALUES ('UCbad_upd', 'c', %s, 'not-a-date')", (ago(2),))
+    conn.commit()
+    report = run(conn, settings(), schema=s, now=NOW, apply=True)
+    assert sorted(r[0] for r in rows(conn, f"SELECT video_id FROM {s}.videos")) == [
+        "bad_upd_v", "bad_upd_v2"
+    ]
+    assert [r[0] for r in rows(conn, f"SELECT channel_id FROM {s}.channels")] == ["UCbad_upd"]
+    assert report.unknown_age["videos"] == 0
+    assert report.unknown_age["channels"] == 0
+    assert report.unknown_age["videos.updated_at"] == 2
+    assert report.unknown_age["channels.updated_at"] == 1
+
+
+def test_stale_channel_respects_stats_cutoff(pg_schema):
+    """Finding #6: stale_channel checks updated_at against stats_cutoff like stale_video."""
+    conn, s = pg_schema
+    with conn.cursor() as cur:
+        cur.execute("INSERT INTO channels (channel_id, title, first_seen_at, updated_at) "
+                    "VALUES ('UCstats_old', 'a', %s, %s), ('UCkeep', 'b', %s, %s)",
+                    (ago(2), ago(15), ago(2), ago(2)))
+    conn.commit()
+    # Custom policy where stats window (10 d) < text window (30 d).
+    st = settings(VT_RETENTION_YOUTUBE_STATS_DAYS=10, VT_RETENTION_YOUTUBE_TEXT_DAYS=30)
+    run(conn, st, schema=s, now=NOW, apply=True)
+    assert [r[0] for r in rows(conn, f"SELECT channel_id FROM {s}.channels")] == ["UCkeep"]
+
+
+def test_orphan_cascade_rows_are_purged(pg_schema):
+    """Finding #7: parentless rows in cascade-only tables are purged and reported."""
+    conn, s = pg_schema
+    with conn.cursor() as cur:
+        cur.execute("INSERT INTO videos (video_id, channel_id, title, updated_at, first_seen_at) "
+                    "VALUES ('keep', 'UCa', 't', %s, %s)", (ago(1), ago(1)))
+        cur.execute("INSERT INTO channels (channel_id, title, updated_at) VALUES ('UCa', 'a', %s)",
+                    (ago(1),))
+        cur.execute("INSERT INTO chart_snapshots (captured_at, region, source) "
+                    "VALUES (%s, 'US', 'mostPopular') RETURNING snapshot_id", (ago(1),))
+        valid_snap = cur.fetchone()[0]
+        cur.execute("INSERT INTO video_niches VALUES ('keep', 'n'), ('ghost', 'n')")
+        cur.execute("INSERT INTO video_tags (video_id, tag_group, tag) "
+                    "VALUES ('keep', 'g', 't'), ('ghost', 'g', 't')")
+        cur.execute("INSERT INTO sponsor_scan (video_id, desc_hash, rules_version, scanned_at) "
+                    "VALUES ('keep', 'h', 1, %s), ('ghost', 'h', 1, %s)", (ago(1), ago(1)))
+        cur.execute("INSERT INTO chart_entries VALUES "
+                    "(%s, 'keep', 1, 10), (%s, 'ghost', 2, 5), (999999, 'keep', 3, 1)",
+                    (valid_snap, valid_snap))
+    conn.commit()
+    report = run(conn, settings(), schema=s, now=NOW, apply=True)
+    assert rows(conn, f"SELECT video_id FROM {s}.video_niches") == [("keep",)]
+    assert rows(conn, f"SELECT video_id FROM {s}.video_tags") == [("keep",)]
+    assert rows(conn, f"SELECT video_id FROM {s}.sponsor_scan") == [("keep",)]
+    assert rows(conn, f"SELECT snapshot_id, video_id FROM {s}.chart_entries") == [
+        (valid_snap, "keep")]
+    assert report.affected["orphan.video_niches"] == 1
+    assert report.affected["orphan.video_tags"] == 1
+    assert report.affected["orphan.sponsor_scan"] == 1
+    assert report.affected["orphan.chart_entries"] == 2

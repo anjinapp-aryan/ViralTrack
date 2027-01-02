@@ -37,8 +37,10 @@ were set by hand. The rendered Compose configuration is covered by `tests/test_c
 
 | Step | Request | Result |
 |---|---|---|
-| 1 | `collect_creator("@GoogleDevelopers", max_items=20)`, `POST /api/collect/channel` | channel **Google for Developers**, ID `UC_x5XG1OV2P6uZZ5FSM9Ttw`; 20 videos found and stored; foundation reported `units_from_shared_pool: 3`, `search_calls: 0` |
+| 1 | `collect_creator("@ExampleCreator", max_items=20)`, `POST /api/collect/channel` | channel **[redacted public developer-relations channel]**, placeholder ID `UC0000000000000000000001`; 20 videos found and stored; foundation reported `units_from_shared_pool: 3`, `search_calls: 0` |
 | 2 | `collect_query("home espresso", pages=1)`, `POST /api/collect/niche` | 50 videos stored under niche `home-espresso`; 1 `search.list` call |
+
+*(Note, 2027-01-02: the real channel name, handle and ID from step 1 were replaced with synthetic placeholders for retention hygiene; the `vt_b5` database was dropped on 2026-11-05.)*
 
 - **Channel choice.** The owner asked for a small channel. A channel's size cannot be known without spending quota, so a
   stable, public, active developer-relations channel was chosen and the cost was bounded by the 20-video cap. It is
